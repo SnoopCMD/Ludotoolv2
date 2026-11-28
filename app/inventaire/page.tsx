@@ -133,9 +133,15 @@ const MECANIQUES_OFFICIELLES = [...MECANIQUES].sort();
 
 const getDuree = (temps?: string) => {
   if (!temps) return { label: "", level: 0 };
+  // Le catalogue mélange les fourchettes en minutes (« 20-30 », « 45-60 ») et
+  // les heures (« 1h », « 1h30 », « 2h », « 4h+ ») : « 2h » vaut 120 minutes,
+  // pas 2. Pour une fourchette, on garde sa borne basse.
+  const heures = temps.match(/(\d+)\s*h\s*(\d+)?/i);
   const match = temps.match(/\d+/);
-  if (!match) return { label: temps, level: 0 };
-  const mins = parseInt(match[0], 10);
+  if (!heures && !match) return { label: temps, level: 0 };
+  const mins = heures
+    ? parseInt(heures[1], 10) * 60 + (heures[2] ? parseInt(heures[2], 10) : 0)
+    : parseInt(match![0], 10);
   if (mins < 30) return { label: "Rapide", level: 1 };
   if (mins <= 60) return { label: "Moyen", level: 2 };
   return { label: "Long", level: 3 };
