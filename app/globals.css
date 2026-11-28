@@ -559,6 +559,8 @@ body::before {
 .inv-rangee:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink) !important; }
 
 .inv-bloc-corps { scrollbar-width: thin; }
+.inv-tuile-img { transition: transform 0.35s cubic-bezier(.2,.8,.2,1); }
+.inv-tuile:hover .inv-tuile-img { transform: scale(1.06); }
 
 @media (prefers-reduced-motion: reduce) {
   .inv-glisse-droite, .inv-glisse-gauche, .inv-ligne { animation: none; }

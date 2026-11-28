@@ -110,7 +110,7 @@ const COULEURS = [
   { id: 'rose', bg: 'bg-[#f45be0]', text: 'text-white', border: 'border-[#f45be0]', shadow: 'shadow-[#f45be0]/50', label: 'Rose', hex: '#f472b6' },
   { id: 'bleu', bg: 'bg-[#6ba4ff]', text: 'text-white', border: 'border-[#6ba4ff]', shadow: 'shadow-[#6ba4ff]/50', label: 'Bleu', hex: '#60a5fa' },
   { id: 'rouge', bg: 'bg-[#ff4d79]', text: 'text-white', border: 'border-[#ff4d79]', shadow: 'shadow-[#ff4d79]/50', label: 'Rouge', hex: '#f87171' },
-  { id: 'jaune', bg: 'bg-[#ffa600]', text: 'text-black', border: 'border-[#ffa600]', shadow: 'shadow-[#ffa600]/50', label: 'Jaune', hex: '#fb923c' }
+  { id: 'jaune', bg: 'bg-[#facc15]', text: 'text-black', border: 'border-[#facc15]', shadow: 'shadow-[#facc15]/50', label: 'Jaune', hex: '#facc15' }
 ];
 
 // Les intercalaires de l'inventaire : « Tous » en noir, puis une par couleur.
@@ -340,6 +340,15 @@ export default function InventairePage() {
   const [couleurFiltre, setCouleurFiltre] = useState<string | null>(null);
   const [sensGlisse, setSensGlisse] = useState<"droite" | "gauche">("droite");
   const [affichage, setAffichage] = useState<"liste" | "mosaique">("liste");
+  // Le mode d'affichage est une préférence de chaque poste : on le retient
+  // dans le navigateur, sans que son absence gêne quoi que ce soit.
+  useEffect(() => {
+    try { if (localStorage.getItem("inventaire-affichage") === "mosaique") setAffichage("mosaique"); } catch {}
+  }, []);
+  const changerAffichage = (mode: "liste" | "mosaique") => {
+    setAffichage(mode);
+    try { localStorage.setItem("inventaire-affichage", mode); } catch {}
+  };
   const [tri, setTri] = useState("A-Z");
   const [filtreMeca, setFiltreMeca] = useState("");
   const [filtreJoueurs, setFiltreJoueurs] = useState(""); 
@@ -1563,6 +1572,61 @@ export default function InventairePage() {
     );
   };
 
+  // --- Tuile de la mosaïque : grande vignette, l'essentiel en dessous ---
+  const renderTuileJeu = (groupe: JeuType[], idx: number) => {
+    const jeu = groupe[0];
+    const couleurObj = COULEURS.find(c => c.id === jeu.couleur);
+    const hasNotes = groupe.some(j => j.notes && (j.notes as any[]).length > 0);
+    const nbStock = groupe.filter(g => g.statut === 'En stock').length;
+    const nbPrepa = groupe.filter(g => g.statut === 'En préparation').length;
+    const image = catalogueImages[jeu.ean];
+    const texteSurCouleur = couleurObj && (couleurObj.id === 'vert' || couleurObj.id === 'jaune') ? "var(--ink)" : "var(--white)";
+
+    return (
+      <div onClick={() => ouvrirFicheJeu(jeu)} className="inv-rangee inv-ligne inv-tuile"
+        style={{
+          border: "2.5px solid var(--ink)", borderRadius: 12, background: "var(--white)", boxShadow: "3px 3px 0 var(--ink)",
+          overflow: "hidden", cursor: "pointer", color: "var(--ink)", display: "flex", flexDirection: "column", minWidth: 0,
+          animationDelay: idx < 30 ? `${idx * 18}ms` : "0ms",
+        }}>
+        {/* Vignette */}
+        <div style={{ position: "relative", aspectRatio: "1 / 1", background: couleurObj ? couleurObj.hex : "var(--cream2)", borderBottom: `6px solid ${couleurObj ? couleurObj.hex : "var(--cream2)"}`, overflow: "hidden" }}>
+          {image
+            ? <img src={image} alt={jeu.nom} loading="lazy" className="inv-tuile-img" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <span className="bc" style={{ fontSize: 72, color: texteSurCouleur, opacity: 0.85, lineHeight: 1 }}>{initiale(jeu.nom)}</span>
+              </div>}
+          {/* Pastilles posées sur la vignette */}
+          <div style={{ position: "absolute", top: 8, left: 8, right: 8, display: "flex", gap: 4, flexWrap: "wrap", alignItems: "flex-start" }}>
+            {groupe.length > 1 && <span style={{ fontSize: 11, fontWeight: 800, background: "var(--ink)", color: "var(--white)", borderRadius: 20, padding: "2px 8px" }}>{groupe.length} ex.</span>}
+            {jeu.etape_nouveaute && nbStock > 0 && <span style={{ fontSize: 11, fontWeight: 800, background: "var(--yellow)", border: "1.5px solid var(--ink)", borderRadius: 20, padding: "1px 7px" }}>🌟 Nouveauté</span>}
+            {hasNotes && <span title="Commentaires" style={{ marginLeft: "auto", width: 12, height: 12, borderRadius: "50%", background: "var(--yellow)", border: "2px solid var(--ink)" }} />}
+          </div>
+          {nbPrepa > 0 && (
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, background: "var(--orange)", borderTop: "2px solid var(--ink)", padding: "3px 8px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 6 }}>
+              🛠️ {nbPrepa > 1 ? `${nbPrepa} en prépa` : "En prépa"}
+              {groupe.length === 1 && (
+                <div style={{ flex: 1, background: "rgba(255,255,255,0.6)", borderRadius: 3, height: 5, overflow: "hidden", border: "1px solid var(--ink)" }}>
+                  <div style={{ height: "100%", background: "var(--ink)", width: `${getProgression(jeu)}%` }} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Nom et repères */}
+        <div style={{ padding: "8px 10px 10px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+          <span style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{jeu.nom}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", marginTop: "auto" }}>
+            {jeu.nb_de_joueurs && <span className="pop-tag" style={{ background: "var(--cream2)", fontSize: 10, padding: "1px 6px" }}>👥 {jeu.nb_de_joueurs}</span>}
+            {jeu.etoiles && <span className="pop-tag" style={{ background: "var(--yellow)", fontSize: 10, padding: "1px 6px" }}>⭐ {jeu.etoiles}</span>}
+            {jeu.coop_versus && <span className="pop-tag" style={{ background: "var(--bleu)", color: "var(--white)", fontSize: 10, padding: "1px 6px" }}>{jeu.coop_versus === 'Coop' ? '🤝' : jeu.coop_versus === 'Solo' ? '👤' : '⚔️'} {jeu.coop_versus}</span>}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // --- Blocs de droite ---
   const styleBloc = (accent: string): React.CSSProperties => ({
     display: "flex", flexDirection: "column", overflow: "hidden", borderTop: `6px solid ${accent}`,
@@ -1835,18 +1899,16 @@ export default function InventairePage() {
                     <span style={{ fontSize: 12, fontWeight: 800, background: "var(--ink)", color: "var(--white)", borderRadius: 20, padding: "3px 10px" }}>
                       {jeuxGroupes.length} titre{jeuxGroupes.length !== 1 ? "s" : ""}{recherche && <> · « {recherche} »</>}
                     </span>
-                    {!isMobile && (
+                    {(
                       <div style={{ marginLeft: "auto", display: "flex", border: "2px solid var(--ink)", borderRadius: 8, overflow: "hidden", boxShadow: "2px 2px 0 var(--ink)", background: "var(--white)" }}>
                         {([["liste", "☰ Liste"], ["mosaique", "▦ Mosaïque"]] as const).map(([mode, label]) => {
-                          const dispo = mode === "liste";
                           return (
-                            <button key={mode} disabled={!dispo} onClick={() => setAffichage(mode)}
-                              title={dispo ? undefined : "Bientôt disponible"}
+                            <button key={mode} onClick={() => changerAffichage(mode)}
                               style={{
                                 padding: "6px 12px", border: "none", fontFamily: "inherit", fontWeight: 800, fontSize: 12,
-                                cursor: dispo ? "pointer" : "not-allowed",
+                                cursor: "pointer", transition: "background 0.2s, color 0.2s",
                                 background: affichage === mode ? "var(--ink)" : "transparent",
-                                color: affichage === mode ? "var(--white)" : dispo ? "var(--ink)" : "rgba(0,0,0,0.3)",
+                                color: affichage === mode ? "var(--white)" : "var(--ink)",
                                 borderLeft: mode === "mosaique" ? "2px solid var(--ink)" : "none",
                               }}>{label}</button>
                           );
@@ -1882,11 +1944,16 @@ export default function InventairePage() {
                 </div>
 
                 {/* Liste : défile dans l'intercalaire */}
-                <div className="inv-bloc-corps" style={{ flex: 1, overflowY: isMobile ? "visible" : "auto", padding: isMobile ? "4px 10px 14px" : "6px 20px 20px", display: "flex", flexDirection: "column", gap: 10, minHeight: isMobile ? 300 : 0 }}>
+                <div key={affichage} className="inv-bloc-corps" style={{
+                  flex: 1, overflowY: isMobile ? "visible" : "auto", padding: isMobile ? "4px 10px 14px" : "6px 20px 20px", minHeight: isMobile ? 300 : 0,
+                  ...(affichage === "mosaique"
+                    ? { display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 140 : 180}px, 1fr))`, gap: isMobile ? 10 : 16, alignContent: "start", gridAutoRows: "max-content" }
+                    : { display: "flex", flexDirection: "column", gap: 10 }),
+                }}>
                   {isLoading ? (
-                    <p className="bc" style={{ fontSize: 22, opacity: 0.5, letterSpacing: "0.04em", textAlign: "center", padding: "80px 0" }}>Chargement de l'inventaire…</p>
+                    <p className="bc" style={{ fontSize: 22, opacity: 0.5, letterSpacing: "0.04em", textAlign: "center", padding: "80px 0", gridColumn: "1 / -1" }}>Chargement de l'inventaire…</p>
                   ) : jeuxGroupes.length === 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "60px 0", opacity: 0.6 }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "60px 0", opacity: 0.6, gridColumn: "1 / -1" }}>
                       <span style={{ fontSize: 40, marginBottom: 12 }}>🤔</span>
                       <p style={{ fontWeight: 700, fontSize: 16 }}>Aucun jeu ne correspond dans cet intercalaire.</p>
                     </div>
@@ -1894,16 +1961,16 @@ export default function InventairePage() {
                     jeuxGroupes.map((groupe, idx) => {
                       const jeu = groupe[0];
                       const lettre = initiale(jeu.nom);
-                      const nouvelleLettre = !recherche && jeuxGroupes.length > 12 && (idx === 0 || initiale(jeuxGroupes[idx - 1][0].nom) !== lettre);
+                      const nouvelleLettre = affichage === "liste" && !recherche && jeuxGroupes.length > 12 && (idx === 0 || initiale(jeuxGroupes[idx - 1][0].nom) !== lettre);
                       return (
                         <div key={jeu.ean} style={{ display: "contents" }}>
                           {nouvelleLettre && (
-                            <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: idx === 0 ? 0 : 8 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: idx === 0 ? 0 : 8, flexShrink: 0, gridColumn: "1 / -1" }}>
                               <span className="bc" style={{ fontSize: 18, lineHeight: 1, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--white)", color: "var(--ink)", border: "2px solid var(--ink)", borderRadius: 8, boxShadow: "2px 2px 0 var(--ink)" }}>{lettre}</span>
                               <div style={{ flex: 1, height: 2.5, background: "var(--ink)", opacity: 0.25, borderRadius: 2 }} />
                             </div>
                           )}
-                          {renderLigneJeu(groupe, idx)}
+                          {affichage === "mosaique" ? renderTuileJeu(groupe, idx) : renderLigneJeu(groupe, idx)}
                         </div>
                       );
                     })
