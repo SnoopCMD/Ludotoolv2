@@ -7,7 +7,7 @@
 // ordre : EAN, code Syracuse, puis nom normalisé.
 
 export const COULEURS_JEU: Record<string, string> = {
-  vert: "#a8e063", rose: "#f472b6", bleu: "#60a5fa", rouge: "#f87171", jaune: "#fb923c",
+  vert: "#a8e063", rose: "#f472b6", bleu: "#60a5fa", rouge: "#f87171", jaune: "#facc15",
 };
 
 export const normaliserNom = (s: string) =>

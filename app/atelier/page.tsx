@@ -70,13 +70,13 @@ const defaultEtapes: Record<string, boolean> = Object.fromEntries(
 );
 
 // Couleurs de pastille du catalogue (mêmes identifiants que l'inventaire et
-// lib/couleursJeux.ts) : « jaune » est la pastille orangée, il n'y a pas d'« orange ».
+// lib/couleursJeux.ts) : « jaune » est la pastille jaune (orangée autrefois), il n'y a pas d'« orange ».
 const COULEURS = [
   { id: 'vert',   hex: '#a8e063', label: 'Vert' },
   { id: 'rose',   hex: '#f472b6', label: 'Rose' },
   { id: 'bleu',   hex: '#60a5fa', label: 'Bleu' },
   { id: 'rouge',  hex: '#f87171', label: 'Rouge' },
-  { id: 'jaune',  hex: '#fb923c', label: 'Jaune' },
+  { id: 'jaune',  hex: '#facc15', label: 'Jaune' },
 ];
 // L'atelier enregistrait autrefois « orange » pour la pastille jaune : on le lit comme « jaune ».
 const couleurNormalisee = (id: string | null | undefined) => (id === 'orange' ? 'jaune' : id ?? '');

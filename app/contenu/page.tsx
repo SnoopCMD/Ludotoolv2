@@ -19,7 +19,7 @@ const CATEGORIES = [
   { id: "rose",  nom: "Rose",  hex: "#f472b6" },
   { id: "bleu",  nom: "Bleu",  hex: "#60a5fa" },
   { id: "rouge", nom: "Rouge", hex: "#f87171" },
-  { id: "jaune", nom: "Jaune", hex: "#fb923c" },
+  { id: "jaune", nom: "Jaune", hex: "#facc15" },
 ];
 
 /** Étape 3 de l'atelier : vérification des pièces et création du contenu sur LudoTool. */

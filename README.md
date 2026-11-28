@@ -119,7 +119,7 @@ passe par les étapes `etape_*` de la table `jeux`, puis passe `En stock`.
 les affiche en grille, avec la couleur du catalogue de chaque jeu ; « 🎨
 Couleurs » ouvre l'attribution des couleurs, un jeu par EAN (la couleur est au
 catalogue et vaut pour tous ses exemplaires). Les identifiants de couleur sont
-ceux de l'inventaire : vert, rose, bleu, rouge, **jaune** (pastille orangée) ;
+ceux de l'inventaire : vert, rose, bleu, rouge, **jaune** (pastille jaune, `#facc15`) ;
 un ancien « orange » saisi depuis l'atelier se lit comme « jaune ».
 
 ---

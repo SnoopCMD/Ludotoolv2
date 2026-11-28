@@ -23,7 +23,7 @@ const CATEGORIES = [
   { id: "rose",  nom: "Rose",  hex: "#f472b6", maxStars: 2 },
   { id: "bleu",  nom: "Bleu",  hex: "#60a5fa", maxStars: 2 },
   { id: "rouge", nom: "Rouge", hex: "#f87171", maxStars: 2 },
-  { id: "jaune", nom: "Jaune", hex: "#fb923c", maxStars: 3 },
+  { id: "jaune", nom: "Jaune", hex: "#facc15", maxStars: 3 },
 ];
 
 type Etiquette = {
