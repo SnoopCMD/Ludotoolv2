@@ -1594,7 +1594,7 @@ export default function InventairePage() {
           {image
             ? <img src={image} alt={jeu.nom} loading="lazy" className="inv-tuile-img" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <span className="bc" style={{ fontSize: 72, color: texteSurCouleur, opacity: 0.85, lineHeight: 1 }}>{initiale(jeu.nom)}</span>
+                <span className="bc" style={{ fontSize: isMobile ? 64 : 52, color: texteSurCouleur, opacity: 0.85, lineHeight: 1 }}>{initiale(jeu.nom)}</span>
               </div>}
           {/* Pastilles posées sur la vignette */}
           <div style={{ position: "absolute", top: 8, left: 8, right: 8, display: "flex", gap: 4, flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -1615,12 +1615,12 @@ export default function InventairePage() {
         </div>
 
         {/* Nom et repères */}
-        <div style={{ padding: "8px 10px 10px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-          <span style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{jeu.nom}</span>
+        <div style={{ padding: "7px 8px 8px", display: "flex", flexDirection: "column", gap: 5, flex: 1 }}>
+          <span style={{ fontWeight: 800, fontSize: 13, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{jeu.nom}</span>
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", marginTop: "auto" }}>
             {jeu.nb_de_joueurs && <span className="pop-tag" style={{ background: "var(--cream2)", fontSize: 10, padding: "1px 6px" }}>👥 {jeu.nb_de_joueurs}</span>}
             {jeu.etoiles && <span className="pop-tag" style={{ background: "var(--yellow)", fontSize: 10, padding: "1px 6px" }}>⭐ {jeu.etoiles}</span>}
-            {jeu.coop_versus && <span className="pop-tag" style={{ background: "var(--bleu)", color: "var(--white)", fontSize: 10, padding: "1px 6px" }}>{jeu.coop_versus === 'Coop' ? '🤝' : jeu.coop_versus === 'Solo' ? '👤' : '⚔️'} {jeu.coop_versus}</span>}
+            {jeu.coop_versus && <span className="pop-tag" style={{ background: "var(--bleu)", color: "var(--white)", fontSize: 10, padding: "1px 6px" }}>{jeu.coop_versus === 'Coop' ? '🤝' : jeu.coop_versus === 'Solo' ? '👤' : '⚔️'}{isMobile ? ` ${jeu.coop_versus}` : ""}</span>}
           </div>
         </div>
       </div>
@@ -1947,7 +1947,7 @@ export default function InventairePage() {
                 <div key={affichage} className="inv-bloc-corps" style={{
                   flex: 1, overflowY: isMobile ? "visible" : "auto", padding: isMobile ? "4px 10px 14px" : "6px 20px 20px", minHeight: isMobile ? 300 : 0,
                   ...(affichage === "mosaique"
-                    ? { display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 140 : 180}px, 1fr))`, gap: isMobile ? 10 : 16, alignContent: "start", gridAutoRows: "max-content" }
+                    ? { display: "grid", gridTemplateColumns: `repeat(${isMobile ? 2 : 6}, minmax(0, 1fr))`, gap: isMobile ? 10 : 12, alignContent: "start", gridAutoRows: "max-content" }
                     : { display: "flex", flexDirection: "column", gap: 10 }),
                 }}>
                   {isLoading ? (

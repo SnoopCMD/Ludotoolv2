@@ -20,7 +20,7 @@ const COULEURS: { id: string; hex: string }[] = [
   { id: 'rose',  hex: '#f472b6' },
   { id: 'bleu',  hex: '#60a5fa' },
   { id: 'rouge', hex: '#f87171' },
-  { id: 'jaune', hex: '#fb923c' },
+  { id: 'jaune', hex: '#facc15' },
 ];
 
 const MAX_SALLE_JEUX = 12;
