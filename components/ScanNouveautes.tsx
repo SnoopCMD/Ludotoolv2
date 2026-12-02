@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import BoutonScan, { type RetourScan } from "./ScanCodeBarre";
+import { estDepassee, formaterJour, jourLocal } from "../lib/datesSalle";
 
 export type JeuScanNouveaute = {
   id: string | number;
@@ -19,15 +20,7 @@ type Mouvement = { jeu: JeuScanNouveaute; sens: "ajout" | "retrait" };
 
 type Ligne = RetourScan & { id: number; forcer?: JeuScanNouveaute };
 
-const formaterDate = (dateStr?: string | null) =>
-  dateStr ? new Date(dateStr).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : "";
-
-const estDepassee = (dateStr?: string | null) => {
-  if (!dateStr) return false;
-  const aujourdhui = new Date();
-  aujourdhui.setHours(0, 0, 0, 0);
-  return new Date(dateStr) <= aujourdhui;
-};
+const formaterDate = formaterJour;
 
 const estEnSalle = (j: JeuScanNouveaute) => !!j.etape_nouveaute && !!j.date_entree;
 
@@ -36,10 +29,7 @@ export function datesEntreeSalle() {
   const aujourdhui = new Date();
   const sortie = new Date();
   sortie.setDate(aujourdhui.getDate() + 14);
-  return {
-    date_entree: aujourdhui.toISOString().split("T")[0],
-    date_sortie: sortie.toISOString().split("T")[0],
-  };
+  return { date_entree: jourLocal(aujourdhui), date_sortie: jourLocal(sortie) };
 }
 
 const COULEUR_LIGNE: Record<RetourScan["ton"], string> = {

@@ -4,6 +4,7 @@ import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { COULEURS_JEU, chargerResolveurCouleur, type ResolveurCouleur } from "../lib/couleursJeux";
 import { COLONNES_ETAPES, etapeFaite, etapesDuJeu } from "../lib/etapesAtelier";
+import { estDepassee } from "../lib/datesSalle";
 
 // ─── Types partagés avec la page d'accueil ────────────────────────────────────
 
@@ -102,7 +103,7 @@ function ModuleNouveautes({ ctx }: { ctx: ContexteAccueil }) {
         <div className="pop-scroll-x" style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6 }}>
           {nouveautes.map(jeu => {
             const couleur = COULEURS_JEU[jeu.couleur ?? ""] ?? null;
-            const estExpire = jeu.date_sortie && new Date(jeu.date_sortie) <= maintenant;
+            const estExpire = estDepassee(jeu.date_sortie);
             return (
               <div key={jeu.id} style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 6, width: 90 }} title={jeu.nom}>
                 <div style={{ width: 90, height: 90, borderRadius: 10, overflow: "hidden", border: "2.5px solid var(--ink)", boxShadow: "2px 2px 0 var(--ink)", position: "relative" }}>
