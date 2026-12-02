@@ -362,6 +362,25 @@ reprennent telles quelles les clés du corps de la requête.
 
 ---
 
+## Les demandes provisoires de l'agenda
+
+Tout événement peut être coché **« Provisoire (à valider) »** à sa création ou à
+sa modification (`evenements.provisoire`, migration 0035). Il s'affiche hachuré,
+avec un liseré pointillé, sur le mois, la semaine, le détail d'un jour et la
+liste des événements. En revanche, il ne compte encore nulle part :
+
+- il n'est pris en compte ni dans les horaires et les présences, ni dans les
+  heures et les soldes de congés ;
+- le planning, le calendrier imprimable, l'accueil et le Bureau l'ignorent ;
+- une soirée ou une demi-journée provisoire n'écrit pas encore d'horaires
+  d'exception dans la fiche des personnes.
+
+Dans la page, `evenementsTous` garde la liste complète, qui sert à l'affichage
+et aux modifications (séries, suppressions). `evenements` et `activeEvenements`
+n'ont que les confirmés, et tous les calculs passent par eux. Pour valider une
+demande, on la décoche puis on enregistre : elle compte alors comme un événement
+normal.
+
 ## Le planning de la semaine (`/agenda`)
 
 L'éditeur de planning se pilote au glisser-déposer. Deux garde-fous s'appliquent

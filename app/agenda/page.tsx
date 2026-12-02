@@ -26,7 +26,7 @@ type MembreEquipe = {
   absences_hs?: AbsenceHS[];
   horaires: any;
 };
-type Evenement = { id?: string; parent_id?: string; titre: string; type: string; date_debut: string; date_fin: string; heure_debut?: string; heure_fin?: string; membres: string[]; non_travaille?: number | boolean; };
+type Evenement = { id?: string; parent_id?: string; titre: string; type: string; date_debut: string; date_fin: string; heure_debut?: string; heure_fin?: string; membres: string[]; non_travaille?: number | boolean; provisoire?: number | boolean; };
 /**
  * `room` : 'principale', ou l'id d'un bloc spécial (`planning_blocs`, 'jv' pour
  * les jeux vidéo). `bloc` garde le nom, l'icône, la couleur et l'effectif du
@@ -92,6 +92,21 @@ const glissementDuJour = (evs: Evenement[] | undefined, membreId: string, dateKe
     && e.membres?.includes(membreId)).at(-1);
 /** Événements qui ajoutent du temps de travail quand ils ont des horaires (ni absence, ni fermeture, ni glissement). */
 const estTempsEnPlus = (type: string) => !ABSENCE_TYPES.includes(type) && type !== FERMETURE && type !== GLISSEMENT;
+
+/**
+ * Événement provisoire : une demande encore à valider. Il s'affiche hachuré
+ * sur le calendrier mais ne compte nulle part : ni dans les horaires et les
+ * présences, ni dans les heures et les soldes, ni dans le planning ou le
+ * calendrier imprimable. Décoché, il devient un événement normal.
+ */
+const estProvisoire = (e: { provisoire?: number | boolean }) => !!Number(e.provisoire);
+/** Hachures posées sur la couleur d'un événement provisoire. */
+const styleProvisoire = (e: { provisoire?: number | boolean }): React.CSSProperties => estProvisoire(e)
+  ? { backgroundImage: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.75) 0 4px, transparent 4px 9px)", borderStyle: "dashed" }
+  : {};
+const BadgeProvisoire = () => (
+  <span style={{ alignSelf: "flex-start", fontSize: 9, fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.06em", background: "var(--white)", border: "1.5px dashed var(--ink)", borderRadius: 4, padding: "0 4px", lineHeight: 1.4 }}>⏳ Provisoire</span>
+);
 
 const ABSENCE_TYPES = ['Congé', 'Demi-Congé', 'RTT', 'Demi-RTT', 'Récupération', 'Demi-Récupération', 'Formation', 'Demi-Formation'];
 
@@ -939,7 +954,10 @@ useEffect(() => {
   useCouleurProfil(({ equipe_id, couleur }) => setEquipe(prev => prev.map(m => m.id === equipe_id
     ? { ...m, couleur: couleur ?? undefined, horaires: { ...(m.horaires || {}), couleur: couleur ?? undefined } } as typeof m
     : m)));
-  const [evenements, setEvenements] = useState<Evenement[]>([]);
+  // Tous les événements, provisoires compris : pour l'affichage et les modifications.
+  const [evenementsTous, setEvenements] = useState<Evenement[]>([]);
+  // Les événements confirmés seuls : tout ce qui se calcule (horaires, heures, soldes, planning).
+  const evenements = useMemo(() => evenementsTous.filter(e => !estProvisoire(e)), [evenementsTous]);
 
   const [isDraftMode, setIsDraftMode] = useState(false);
   const [draftEquipe, setDraftEquipe] = useState<MembreEquipe[]>([]);
@@ -947,7 +965,8 @@ useEffect(() => {
   const [draftDeletedEvents, setDraftDeletedEvents] = useState<string[]>([]);
   
   const activeEquipe = isDraftMode ? draftEquipe : equipe;
-  const activeEvenements = isDraftMode ? draftEvenements : evenements;
+  const activeEvenementsTous = isDraftMode ? draftEvenements : evenementsTous;
+  const activeEvenements = useMemo(() => activeEvenementsTous.filter(e => !estProvisoire(e)), [activeEvenementsTous]);
 
   // Fermetures non travaillées : traitées partout comme des fériés (présences,
   // heures attendues, décompte des congés). Le nom officiel l'emporte s'il y a les deux.
@@ -1601,7 +1620,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
   const toggleDraftMode = () => {
     if (!isDraftMode) {
       setDraftEquipe(JSON.parse(JSON.stringify(equipe)));
-      setDraftEvenements(JSON.parse(JSON.stringify(evenements)));
+      setDraftEvenements(JSON.parse(JSON.stringify(evenementsTous)));
       setDraftDeletedEvents([]); setIsDraftMode(true);
     } else {
       if(confirm("Annuler toutes les modifications non enregistrées ?")) setIsDraftMode(false);
@@ -1623,7 +1642,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
           const { id, ...rest } = ev;
           await fetch('/api/evenements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rest) });
         } else if (ev.id) {
-          await fetch(`/api/evenements/${ev.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titre: ev.titre, type: ev.type, date_debut: ev.date_debut, date_fin: ev.date_fin, heure_debut: ev.heure_debut, heure_fin: ev.heure_fin, membres: ev.membres, parent_id: ev.parent_id, non_travaille: ev.non_travaille ? 1 : 0 }) });
+          await fetch(`/api/evenements/${ev.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titre: ev.titre, type: ev.type, date_debut: ev.date_debut, date_fin: ev.date_fin, heure_debut: ev.heure_debut, heure_fin: ev.heure_fin, membres: ev.membres, parent_id: ev.parent_id, non_travaille: ev.non_travaille ? 1 : 0, provisoire: estProvisoire(ev) ? 1 : 0 }) });
         }
       }
       for (const delId of draftDeletedEvents) await fetch(`/api/evenements/${delId}`, { method: 'DELETE' });
@@ -1692,6 +1711,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     const occurrences: any[] = [];
     // « Non travaillé » n'a de sens que pour une fermeture d'une journée entière.
     const nonTravaille = nouvelEvent.type === FERMETURE && !(nouvelEvent.heure_debut && nouvelEvent.heure_fin) && !!Number(nouvelEvent.non_travaille) ? 1 : 0;
+    const provisoire = estProvisoire(nouvelEvent) ? 1 : 0;
     const isActiveSeries = editMode === 'series' || (rep.active && !nouvelEvent.id);
     const parentId = isActiveSeries ? (nouvelEvent.parent_id || `grp-${Date.now()}`) : (editMode === 'single' ? nouvelEvent.parent_id : undefined);
 
@@ -1720,6 +1740,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
            heure_fin: nouvelEvent.heure_fin || null,
            membres: nouvelEvent.type === FERMETURE ? [] : occMembres,
            non_travaille: nonTravaille,
+           provisoire,
          });
          
          if (rep.period === 'weeks') {
@@ -1746,6 +1767,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
            // Une fermeture concerne la ludothèque, pas des personnes.
            membres: nouvelEvent.type === FERMETURE ? [] : nouvelEvent.membres,
            non_travaille: nonTravaille,
+           provisoire,
        });
     }
 
@@ -1753,7 +1775,9 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     let hasEquipeChanges = false;
     const membresToUpdate: string[] = [];
 
-    if (mainTypeUI === 'Soirée Jeux' || isDemiUI) {
+    // Un événement provisoire ne touche pas encore aux horaires de l'équipe :
+    // ils seront posés quand on le confirmera (décocher « provisoire » puis enregistrer).
+    if ((mainTypeUI === 'Soirée Jeux' || isDemiUI) && !provisoire) {
       const allDays: Date[] = [];
       occurrences.forEach(occ => {
          allDays.push(...eachDayOfInterval({start: new Date(occ.date_debut), end: new Date(occ.date_fin)}));
@@ -1809,7 +1833,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     } else {
       
       if (editMode === 'series' && nouvelEvent.parent_id) {
-        const idsToDelete = evenements.filter(e => e.parent_id === nouvelEvent.parent_id && e.id !== (nouvelEvent.id || '')).map(e => e.id!);
+        const idsToDelete = evenementsTous.filter(e => e.parent_id === nouvelEvent.parent_id && e.id !== (nouvelEvent.id || '')).map(e => e.id!);
         await Promise.all(idsToDelete.map(id => fetch(`/api/evenements/${id}`, { method: 'DELETE' })));
       }
 
@@ -1862,7 +1886,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       }
     } else {
       if (deleteSeries && parentId) {
-        const idsToDelete = evenements.filter(e => e.parent_id === parentId).map(e => e.id!);
+        const idsToDelete = evenementsTous.filter(e => e.parent_id === parentId).map(e => e.id!);
         await Promise.all(idsToDelete.map(id => fetch(`/api/evenements/${id}`, { method: 'DELETE' })));
       } else {
         await fetch(`/api/evenements/${id}`, { method: 'DELETE' });
@@ -1875,7 +1899,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     setNouvelEvent(ev); 
     setEditMode(mode);
     if (mode === 'series' || (ev.parent_id && mode === 'single')) {
-        const seriesEvs = activeEvenements.filter(e => e.parent_id === ev.parent_id);
+        const seriesEvs = activeEvenementsTous.filter(e => e.parent_id === ev.parent_id);
         seriesEvs.sort((a,b) => a.date_debut.localeCompare(b.date_debut));
         const lastEv = seriesEvs[seriesEvs.length - 1];
 
@@ -1942,7 +1966,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     if (!isDraftMode && !confirm("Cet échange va être appliqué définitivement. Confirmer ?")) return;
     
     let newEquipe = isDraftMode ? [...draftEquipe] : [...equipe];
-    let newEvenements = isDraftMode ? [...draftEvenements] : [...evenements];
+    let newEvenements = isDraftMode ? [...draftEvenements] : [...evenementsTous];
 
     const idx1 = newEquipe.findIndex(e => e.id === swapSession.m1Id);
     const idx2 = newEquipe.findIndex(e => e.id === swapSession.m2Id);
@@ -1999,7 +2023,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
         fetch(`/api/equipe/${eq2.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horaires: eq2.horaires }) }),
       ]);
 
-      const evsToUpdate = newEvenements.filter(ev => ev.id && JSON.stringify(ev.membres) !== JSON.stringify(evenements.find(e => e.id === ev.id)?.membres));
+      const evsToUpdate = newEvenements.filter(ev => ev.id && JSON.stringify(ev.membres) !== JSON.stringify(evenementsTous.find(e => e.id === ev.id)?.membres));
       await Promise.all(evsToUpdate.map(ev => fetch(`/api/evenements/${ev.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ membres: ev.membres }) })));
 
       chargerEquipe(); chargerEvenements();
@@ -2300,13 +2324,13 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
   }, [membreActif, dateActuelle, activeEvenements, joursFeries, ongletMembre]);
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
-  const eventsEnCours = activeEvenements.filter(e => !e.parent_id && e.date_debut <= todayStr && e.date_fin >= todayStr).sort((a,b) => a.date_debut.localeCompare(b.date_debut));
-  const eventsAVenir = activeEvenements.filter(e => !e.parent_id && e.date_debut > todayStr).sort((a,b) => a.date_debut.localeCompare(b.date_debut));
-  const eventsPasses = activeEvenements.filter(e => !e.parent_id && e.date_fin < todayStr).sort((a,b) => b.date_debut.localeCompare(a.date_debut));
+  const eventsEnCours = activeEvenementsTous.filter(e => !e.parent_id && e.date_debut <= todayStr && e.date_fin >= todayStr).sort((a,b) => a.date_debut.localeCompare(b.date_debut));
+  const eventsAVenir = activeEvenementsTous.filter(e => !e.parent_id && e.date_debut > todayStr).sort((a,b) => a.date_debut.localeCompare(b.date_debut));
+  const eventsPasses = activeEvenementsTous.filter(e => !e.parent_id && e.date_fin < todayStr).sort((a,b) => b.date_debut.localeCompare(a.date_debut));
 
   const groupesSeries = useMemo(() => {
      const groupes: Record<string, Evenement[]> = {};
-     activeEvenements.forEach(ev => {
+     activeEvenementsTous.forEach(ev => {
         if (ev.parent_id) {
            if (!groupes[ev.parent_id]) groupes[ev.parent_id] = [];
            groupes[ev.parent_id].push(ev);
@@ -2314,7 +2338,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
      });
      Object.values(groupes).forEach(arr => arr.sort((a,b) => a.date_debut.localeCompare(b.date_debut)));
      return groupes;
-  }, [activeEvenements]);
+  }, [activeEvenementsTous]);
 
   const heuresA = membreActif ? calculerHeuresSemaine(membreActif.horaires?.semaineA) : 0;
   const heuresB = membreActif ? calculerHeuresSemaine(membreActif.horaires?.semaineB) : 0;
@@ -2509,6 +2533,9 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                 const isSelectedForSwap = swapSession.selectedDates.includes(dateKey);
                 
                 const evenementsDuJour = activeEvenements.filter(e => e.date_debut <= dateKey && e.date_fin >= dateKey);
+                // Pour l'affichage : les provisoires aussi, hachurés.
+                const evsAffichesDuJour = activeEvenementsTous.filter(e => e.date_debut <= dateKey && e.date_fin >= dateKey);
+                const provisoiresDuJour = evsAffichesDuJour.filter(e => estProvisoire(e) && !['Soirée Jeux', 'Heures Exceptionnelles', FERMETURE].includes(e.type));
                 let presencesDuJour: any[] = [];
 
                 if (!nomFerie) {
@@ -2582,8 +2609,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                     {/* Header row: event dots + vacation pastilles + day number */}
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: isMobile ? "4px 4px 2px" : "7px 7px 4px", zIndex: 20, pointerEvents: "none" }}>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 3, flex: 1, marginRight: 4, marginTop: 2 }}>
-                        {!nomFerie && evenementsDuJour.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles', FERMETURE].includes(e.type)).map((ev, idx) => (
-                          <div key={`dot-${idx}`} style={{ width: 9, height: 9, borderRadius: "50%", backgroundColor: getEventColor(ev.type), border: "1.5px solid var(--ink)", flexShrink: 0 }}></div>
+                        {!nomFerie && evsAffichesDuJour.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles', FERMETURE].includes(e.type)).map((ev, idx) => (
+                          <div key={`dot-${idx}`} title={estProvisoire(ev) ? `${ev.type} (provisoire)` : undefined} style={{ width: 9, height: 9, borderRadius: "50%", backgroundColor: getEventColor(ev.type), border: "1.5px solid var(--ink)", flexShrink: 0, ...styleProvisoire(ev) }}></div>
                         ))}
                       </div>
                       <VacancePastilles zones={zonesVacances} size={isMobile ? 11 : 17} style={{ flexShrink: 0, marginRight: isMobile ? 2 : 4, marginTop: 1 }} />
@@ -2610,11 +2637,19 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
                     {/* Event blocks — overflow:visible so rotated stickers aren't clipped by the header */}
                     <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: isMobile ? "0 3px 3px" : "0 5px 5px", gap: isMobile ? 2 : 4, zIndex: 10 }}>
-                      {evenementsDuJour.filter(e => e.type === FERMETURE).map((ev, idx) => (
+                      {evsAffichesDuJour.filter(e => e.type === FERMETURE).map((ev, idx) => (
                         <div key={`ferm-${idx}`} className="bc" onClick={e => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
-                          title={ev.titre || FERMETURE}
-                          style={{ background: "repeating-linear-gradient(-45deg, #d4d4d4 0 5px, #bdbdbd 5px 10px)", border: "2px solid var(--ink)", borderRadius: 6, padding: "4px 7px", fontWeight: 900, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", boxShadow: "2px 2px 0 var(--ink)", lineHeight: 1.2, cursor: "pointer", pointerEvents: "auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          title={(ev.titre || FERMETURE) + (estProvisoire(ev) ? ' (provisoire)' : '')}
+                          style={{ background: "repeating-linear-gradient(-45deg, #d4d4d4 0 5px, #bdbdbd 5px 10px)", border: estProvisoire(ev) ? "2px dashed var(--ink)" : "2px solid var(--ink)", borderRadius: 6, padding: "4px 7px", fontWeight: 900, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", boxShadow: "2px 2px 0 var(--ink)", lineHeight: 1.2, cursor: "pointer", pointerEvents: "auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           🔒 Fermé{ev.heure_debut && ev.heure_fin ? ` ${ev.heure_debut}–${ev.heure_fin}` : ''}{ev.titre && ev.titre !== FERMETURE ? ` · ${ev.titre}` : ''}
+                        </div>
+                      ))}
+                      {/* Demandes provisoires (congés, absences…) : hachurées, elles ne retirent encore personne des horaires */}
+                      {!nomFerie && !isMobile && provisoiresDuJour.map((ev, idx) => (
+                        <div key={`prov-${idx}`} onClick={e => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
+                          title="Provisoire : pas encore compté"
+                          style={{ background: getEventColor(ev.type), border: "1.5px dashed var(--ink)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, lineHeight: 1.3, cursor: "pointer", pointerEvents: "auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...styleProvisoire(ev) }}>
+                          ⏳ {getEventIcon(ev.type)} {ev.membres.length ? `${getNomsMembresEvent(ev.membres)} · ` : ''}{ev.type.replace('Demi-', '1/2 ')}
                         </div>
                       ))}
                       {nomFerie && joursFeriesOfficiels[dateKey] && (
@@ -2650,12 +2685,13 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                           </div>
                         );
                       })}
-                      {evenementsDuJour.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type)).map((ev, idx) => {
+                      {evsAffichesDuJour.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type)).map((ev, idx) => {
                         const membresEv = ev.membres.length > 0 ? activeEquipe.filter(m => ev.membres.includes(m.id)) : [];
                         return (
                           <div key={`ev-m-${idx}`}
                             onClick={(e) => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
-                            style={{ background: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 6, padding: "3px 6px", display: "flex", flexDirection: "column", gap: 1, cursor: "pointer", pointerEvents: "auto", boxShadow: "2px 2px 0 var(--ink)", transform: idx % 2 === 0 ? "rotate(1.5deg)" : "rotate(-1deg)", transformOrigin: "center" }}>
+                            title={estProvisoire(ev) ? 'Provisoire : pas encore compté' : undefined}
+                            style={{ background: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 6, padding: "3px 6px", display: "flex", flexDirection: "column", gap: 1, cursor: "pointer", pointerEvents: "auto", boxShadow: "2px 2px 0 var(--ink)", transform: idx % 2 === 0 ? "rotate(1.5deg)" : "rotate(-1deg)", transformOrigin: "center", ...styleProvisoire(ev) }}>
                             {membresEv.length > 0 && (
                               <div style={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 1 }}>
                                 {membresEv.map((m, mIdx) => {
@@ -2714,11 +2750,16 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                   const isSelectedForSwap = swapSession.selectedDates.includes(dateKey);
                   
                   const evenementsDuJour = activeEvenements.filter(e => e.date_debut <= dateKey && e.date_fin >= dateKey);
+                  // Pour l'affichage : les provisoires aussi, hachurés.
+                  const evsAffichesDuJour = activeEvenementsTous.filter(e => e.date_debut <= dateKey && e.date_fin >= dateKey);
                   
                   const absencesDay = evenementsDuJour.filter(e => ABSENCE_TYPES.includes(e.type));
                   // Un glissement ne s'affiche pas à part : il déplace déjà le bloc de présence.
-                  const eventsGrille = evenementsDuJour.filter(e => !ABSENCE_TYPES.includes(e.type) && e.type !== GLISSEMENT && e.date_debut === e.date_fin && e.heure_debut && e.heure_fin);
-                  const eventsBottom = evenementsDuJour.filter(e => !ABSENCE_TYPES.includes(e.type) && e.type !== GLISSEMENT && (e.date_debut !== e.date_fin || (!e.heure_debut && !e.heure_fin)));
+                  const eventsGrille = evsAffichesDuJour.filter(e => !ABSENCE_TYPES.includes(e.type) && e.type !== GLISSEMENT && e.date_debut === e.date_fin && e.heure_debut && e.heure_fin);
+                  const eventsBottom = evsAffichesDuJour.filter(e => !ABSENCE_TYPES.includes(e.type) && e.type !== GLISSEMENT && (e.date_debut !== e.date_fin || (!e.heure_debut && !e.heure_fin)));
+                  // Absences et glissements provisoires : en haut de la colonne. Confirmés, ils
+                  // s'affichent dans les blocs de présence ; provisoires, ils n'en retirent encore personne.
+                  const provisoiresHaut = evsAffichesDuJour.filter(e => estProvisoire(e) && (ABSENCE_TYPES.includes(e.type) || e.type === GLISSEMENT));
 
                   let presencesDuJour: any[] = [];
                   let attendusDuJour = 0;
@@ -2745,12 +2786,12 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
                   const blocsHoraires = genererBlocsHoraires(presencesDuJour);
                   const blocsToShow = blocsHoraires.filter((bloc: any) =>
-                    !eventsGrille.some(ev => {
+                    !eventsGrille.some(ev => !estProvisoire(ev) && (() => {
                       const coversMembers = !ev.membres.length || bloc.membresInfos.every((m: any) => ev.membres.includes(m.id));
                       const evS = timeToMins(ev.heure_debut!); const evE = timeToMins(ev.heure_fin!, true);
                       const bS = timeToMins(bloc.debut);       const bE = timeToMins(bloc.fin, true);
                       return coversMembers && evS <= bS && evE >= bE;
-                    })
+                    })())
                   );
 
                   return (
@@ -2910,7 +2951,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                         return (
                           <div key={`ev-h-${idx}`} onClick={(e) => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
                             style={{ position: "absolute", left: 6, right: 6, top: `${top}%`, height: `${height}%`, zIndex: 40 + idx, cursor: "pointer", pointerEvents: "auto" }}>
-                            <div style={{ position: "absolute", inset: 0, backgroundColor: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 8, boxShadow: "2px 2px 0 var(--ink)", padding: "6px 8px", display: "flex", flexDirection: "column", overflow: "hidden", transform: idx % 2 === 0 ? "rotate(0.8deg)" : "rotate(-0.6deg)", transformOrigin: "center" }}>
+                            <div style={{ position: "absolute", inset: 0, backgroundColor: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 8, boxShadow: "2px 2px 0 var(--ink)", padding: "6px 8px", display: "flex", flexDirection: "column", overflow: "hidden", ...styleProvisoire(ev), transform: idx % 2 === 0 ? "rotate(0.8deg)" : "rotate(-0.6deg)", transformOrigin: "center" }}>
                               {ev.membres.length > 0 && (
                                 <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 4 }}>
                                   {activeEquipe.filter(m => ev.membres.includes(m.id)).map((m, mIdx) => {
@@ -2923,6 +2964,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                                   })}
                                 </div>
                               )}
+                              {estProvisoire(ev) && <BadgeProvisoire />}
                               <span style={{ fontWeight: 800, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getEventIcon(ev.type)} {ev.titre}</span>
                               <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.6, marginTop: "auto" }}>{ev.heure_debut}–{ev.heure_fin}</span>
                             </div>
@@ -2930,12 +2972,25 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                         );
                       })}
 
+                      {provisoiresHaut.length > 0 && (
+                        <div style={{ position: "absolute", top: 4, left: 4, right: 4, display: "flex", flexDirection: "column", gap: 3, zIndex: 60, pointerEvents: "auto" }}>
+                          {provisoiresHaut.map((ev, idx) => (
+                            <div key={`ev-p-${idx}`} onClick={(e) => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
+                              title="Provisoire : pas encore compté"
+                              style={{ fontSize: 9, fontWeight: 800, background: getEventColor(ev.type), border: "1.5px solid var(--ink)", borderRadius: 5, padding: "3px 6px", display: "flex", flexDirection: "column", cursor: "pointer", boxShadow: "1px 1px 0 var(--ink)", ...styleProvisoire(ev) }}>
+                              <span style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>⏳ {getNomsMembresEvent(ev.membres)}</span>
+                              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getEventIcon(ev.type)} {ev.type.replace('Demi-', '1/2 ')}{ev.heure_debut ? ` ${ev.heure_debut}–${ev.heure_fin}` : ''}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       <div style={{ position: "absolute", bottom: 6, left: 4, right: 4, display: "flex", flexDirection: "column", gap: 3, zIndex: 50, pointerEvents: "auto" }}>
                         {eventsBottom.map((ev, idx) => (
                            <div key={`ev-b-${idx}`} onClick={(e) => { e.stopPropagation(); ouvrirEditionEvenement(ev, 'single'); }}
-                             style={{ fontSize: 9, fontWeight: 800, background: getEventColor(ev.type), border: "1.5px solid var(--ink)", borderRadius: 5, padding: "3px 6px", display: "flex", flexDirection: "column", cursor: "pointer", boxShadow: "1px 1px 0 var(--ink)" }}>
-                             <span style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getNomsMembresEvent(ev.membres)}</span>
-                             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getEventIcon(ev.type)} {ev.titre}</span>
+                             style={{ fontSize: 9, fontWeight: 800, background: getEventColor(ev.type), border: "1.5px solid var(--ink)", borderRadius: 5, padding: "3px 6px", display: "flex", flexDirection: "column", cursor: "pointer", boxShadow: "1px 1px 0 var(--ink)", ...styleProvisoire(ev) }}>
+                             <span style={{ fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{estProvisoire(ev) ? '⏳ ' : ''}{getNomsMembresEvent(ev.membres)}</span>
+                             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getEventIcon(ev.type)} {ev.titre || ev.type}</span>
                            </div>
                         ))}
                       </div>
@@ -3349,9 +3404,9 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 24 }}>
                     {eventsEnCours.length === 0 && <p style={{ fontSize: 13, color: "rgba(0,0,0,0.4)", fontStyle: "italic" }}>Rien de prévu en ce moment.</p>}
                     {eventsEnCours.map(ev => (
-                      <div key={ev.id} className="pop-card pop-card-hover" style={{ padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, background: getEventStyle(ev.type) }}>
+                      <div key={ev.id} className="pop-card pop-card-hover" style={{ padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, background: getEventStyle(ev.type), ...styleProvisoire(ev) }}>
                         <div style={{ flex: 1, cursor: "pointer" }} onClick={() => ouvrirEditionEvenement(ev, 'single')}>
-                          <p style={{ fontWeight: 800, fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>{getEventIcon(ev.type)} {ev.titre}</p>
+                          <p style={{ fontWeight: 800, fontSize: 14, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{getEventIcon(ev.type)} {ev.titre}{estProvisoire(ev) && <BadgeProvisoire />}</p>
                           <p style={{ fontSize: 12, fontWeight: 500, marginTop: 3, opacity: 0.8 }}>
                             {format(new Date(ev.date_debut), 'dd MMM yyyy', {locale: fr})}
                             {ev.date_debut !== ev.date_fin && ` ➔ ${format(new Date(ev.date_fin), 'dd MMM yyyy', {locale: fr})}`}
@@ -3368,9 +3423,9 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 24 }}>
                     {eventsAVenir.length === 0 && <p style={{ fontSize: 13, color: "rgba(0,0,0,0.4)", fontStyle: "italic" }}>Aucun événement à venir.</p>}
                     {eventsAVenir.map(ev => (
-                      <div key={ev.id} className="pop-card pop-card-hover" style={{ padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <div key={ev.id} className="pop-card pop-card-hover" style={{ padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, ...styleProvisoire(ev) }}>
                         <div style={{ flex: 1, cursor: "pointer" }} onClick={() => ouvrirEditionEvenement(ev, 'single')}>
-                          <p style={{ fontWeight: 800, fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>{getEventIcon(ev.type)} {ev.titre}</p>
+                          <p style={{ fontWeight: 800, fontSize: 14, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>{getEventIcon(ev.type)} {ev.titre}{estProvisoire(ev) && <BadgeProvisoire />}</p>
                           <p style={{ fontSize: 12, color: "rgba(0,0,0,0.4)", fontWeight: 500, marginTop: 3 }}>
                             {format(new Date(ev.date_debut), 'dd MMM yyyy', {locale: fr})}
                             {ev.date_debut !== ev.date_fin && ` ➔ ${format(new Date(ev.date_fin), 'dd MMM yyyy', {locale: fr})}`}
@@ -3659,6 +3714,16 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                 </div>
               )}
             </div>
+
+            <label className="pop-card" style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", marginTop: 14, cursor: "pointer", flexShrink: 0, ...(estProvisoire(nouvelEvent) ? { background: "var(--cream2)", backgroundImage: "repeating-linear-gradient(-45deg, rgba(0,0,0,0.06) 0 4px, transparent 4px 9px)", borderStyle: "dashed" } : { background: "var(--white)" }) }}>
+              <input type="checkbox" checked={estProvisoire(nouvelEvent)} onChange={e => setNouvelEvent({ ...nouvelEvent, provisoire: e.target.checked ? 1 : 0 })} style={{ width: 16, height: 16, marginTop: 2, accentColor: "var(--ink)", flexShrink: 0 }} />
+              <span>
+                <span style={{ fontWeight: 800, fontSize: 13 }}>⏳ Provisoire (à valider)</span>
+                <span style={{ display: "block", fontSize: 11, color: "rgba(0,0,0,0.55)", marginTop: 2 }}>
+                  Affiché hachuré sur le calendrier, mais pas encore compté : ni dans les horaires, ni dans les heures et les soldes, ni dans le planning. Décochez pour le valider.
+                </span>
+              </span>
+            </label>
 
             <button onClick={sauvegarderEvenement} className="pop-btn" style={{ width: "100%", justifyContent: "center", fontSize: 15, padding: "13px 0", marginTop: 16, flexShrink: 0, background: couleurs.accent, color: "var(--ink)", border: "2.5px solid var(--ink)", boxShadow: "3px 3px 0 var(--ink)" }}>
               {nouvelEvent.id ? 'Mettre à jour' : 'Enregistrer'}
@@ -4239,6 +4304,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
         const typeSemaineHov = getISOWeek(jourHov) % 2 !== 0 ? 'semaineA' : 'semaineB';
         const nomJourHov = format(jourHov, 'EEEE', { locale: fr }).toLowerCase();
         const evsHov = activeEvenements.filter(e => e.date_debut <= hoveredDay && e.date_fin >= hoveredDay);
+        const evsHovTous = activeEvenementsTous.filter(e => e.date_debut <= hoveredDay && e.date_fin >= hoveredDay);
 
         let presencesHov: any[] = [];
         if (!nomFerieHov) {
@@ -4256,8 +4322,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
         }
 
         const blocsHov = genererBlocsMensuels(presencesHov);
-        const nonSpecialEvsHov = evsHov.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
-        const specialEvsHov = evsHov.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
+        const nonSpecialEvsHov = evsHovTous.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
+        const specialEvsHov = evsHovTous.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
         const allCards = [...blocsHov, ...nonSpecialEvsHov, ...specialEvsHov];
         if (allCards.length === 0 && !nomFerieHov) return null;
 
@@ -4304,10 +4370,11 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                 {[...nonSpecialEvsHov, ...specialEvsHov].map((ev, idx) => {
                   const rot = idx % 2 === 0 ? 1 : -0.7;
                   return (
-                    <div key={`eh-${idx}`} style={{ background: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 7, padding: "5px 10px", display: "flex", gap: 6, alignItems: "center", boxShadow: "2px 2px 0 var(--ink)", transform: `rotate(${rot}deg)` }}>
+                    <div key={`eh-${idx}`} style={{ background: getEventColor(ev.type), border: "2px solid var(--ink)", borderRadius: 7, padding: "5px 10px", display: "flex", gap: 6, alignItems: "center", boxShadow: "2px 2px 0 var(--ink)", transform: `rotate(${rot}deg)`, ...styleProvisoire(ev) }}>
                       <span style={{ fontSize: 13 }}>{getEventIcon(ev.type)}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 800, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.titre || ev.type}</div>
+                        {estProvisoire(ev) && <BadgeProvisoire />}
                         {ev.heure_debut && <div style={{ fontSize: 10, opacity: 0.65, fontWeight: 600 }}>{ev.heure_debut}–{ev.heure_fin}</div>}
                       </div>
                     </div>
@@ -4326,6 +4393,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
         const typeSemaineSel = getISOWeek(jourSel) % 2 !== 0 ? 'semaineA' : 'semaineB';
         const nomJourSel = format(jourSel, 'EEEE', { locale: fr }).toLowerCase();
         const evsDuJour = activeEvenements.filter(e => e.date_debut <= selectedDay && e.date_fin >= selectedDay);
+        const evsSelTous = activeEvenementsTous.filter(e => e.date_debut <= selectedDay && e.date_fin >= selectedDay);
 
         let presencesSel: any[] = [];
         if (!nomFerieSel) {
@@ -4343,9 +4411,9 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
         }
 
         const blocsSelJour = genererBlocsMensuels(presencesSel);
-        const specialEvsSel = evsDuJour.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
-        const absencesSel = evsDuJour.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
-        const isEmpty = !nomFerieSel && blocsSelJour.length === 0 && evsDuJour.length === 0;
+        const specialEvsSel = evsSelTous.filter(e => ['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
+        const absencesSel = evsSelTous.filter(e => !['Soirée Jeux', 'Heures Exceptionnelles'].includes(e.type));
+        const isEmpty = !nomFerieSel && blocsSelJour.length === 0 && evsSelTous.length === 0;
 
         return (
           <div key="day-popup" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(var(--nav-h) + 12px) 12px 12px" }}
@@ -4420,7 +4488,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                         return (
                           <div key={ev.id || idx}
                             onClick={() => { ouvrirEditionEvenement(ev, 'single'); setSelectedDay(null); }}
-                            style={{ background: getEventColor(ev.type), border: "2.5px solid var(--ink)", borderRadius: 10, padding: "10px 14px", display: "flex", flexDirection: "column", gap: 5, boxShadow: "3px 3px 0 var(--ink)", transform: `rotate(${rot}deg)`, cursor: "pointer" }}>
+                            style={{ background: getEventColor(ev.type), border: "2.5px solid var(--ink)", borderRadius: 10, padding: "10px 14px", display: "flex", flexDirection: "column", gap: 5, boxShadow: "3px 3px 0 var(--ink)", transform: `rotate(${rot}deg)`, cursor: "pointer", ...styleProvisoire(ev) }}>
+                            {estProvisoire(ev) && <BadgeProvisoire />}
                             {membresEv.length > 0 && (
                               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "flex-end" }}>
                                 {membresEv.map((m, mIdx) => {
@@ -4462,7 +4531,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                         return (
                           <div key={ev.id || idx}
                             onClick={() => { ouvrirEditionEvenement(ev, 'single'); setSelectedDay(null); }}
-                            style={{ background: getEventColor(ev.type), border: "2.5px solid var(--ink)", borderRadius: 10, padding: "10px 14px", display: "flex", flexDirection: "column", gap: 5, boxShadow: "3px 3px 0 var(--ink)", transform: `rotate(${rot}deg)`, cursor: "pointer" }}>
+                            style={{ background: getEventColor(ev.type), border: "2.5px solid var(--ink)", borderRadius: 10, padding: "10px 14px", display: "flex", flexDirection: "column", gap: 5, boxShadow: "3px 3px 0 var(--ink)", transform: `rotate(${rot}deg)`, cursor: "pointer", ...styleProvisoire(ev) }}>
+                            {estProvisoire(ev) && <BadgeProvisoire />}
                             {membresEv.length > 0 && (
                               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "flex-end" }}>
                                 {membresEv.map((m, mIdx) => {

@@ -75,6 +75,9 @@ type Retour = {
   cree_le: string;
 };
 
+/** Les demandes provisoires de l'agenda ne sont pas encore des événements : le Bureau les ignore. */
+const sansProvisoires = <T,>(l: T[]) => l.filter(e => !Number((e as { provisoire?: unknown }).provisoire));
+
 type EvAgenda = {
   id: string; parent_id?: string | null; titre: string; type: string;
   date_debut: string; date_fin: string; heure_debut?: string; heure_fin?: string; membres: string[];
@@ -2471,7 +2474,7 @@ export default function ReunionPage() {
       lireListe<EvPrep>("/api/reunion/evenements").then(setEvenements),
       lireListe<Seance>("/api/reunion/seances").then(setSeances),
       lireListe<Retour>("/api/reunion/retours").then(setRetours),
-      lireListe<EvAgenda>("/api/evenements").then(setAgenda),
+      lireListe<EvAgenda>("/api/evenements").then(l => setAgenda(sansProvisoires(l))),
     ]).then(() => setCharge(true));
   }, []);
   // Lien depuis l'accueil (/reunion?fiche=…) : ouvre directement la mission.
@@ -2493,7 +2496,7 @@ export default function ReunionPage() {
     lireListe<Seance>("/api/reunion/seances").then(setSeances);
     lireListe<Retour>("/api/reunion/retours").then(setRetours);
   });
-  useTempsReel("agenda", () => { lireListe<EvAgenda>("/api/evenements").then(setAgenda); });
+  useTempsReel("agenda", () => { lireListe<EvAgenda>("/api/evenements").then(l => setAgenda(sansProvisoires(l))); });
 
   const nomDe = (id: string) => equipe.find(m => m.id === id)?.nom ?? "?";
   const seanceEnCours = seances.find(s => s.statut === "en_cours") ?? null;

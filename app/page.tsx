@@ -416,7 +416,8 @@ export default function AccueilPage() {
     const finStr = format(fin, "yyyy-MM-dd");
     const allEvents = await fetch('/api/evenements').then(r => r.json() as Promise<any>).then(d => Array.isArray(d) ? d : []).catch(() => []);
     const data = (allEvents as any[])
-      .filter(e => e.date_debut <= finStr && e.date_fin >= debutStr)
+      // Les demandes provisoires de l'agenda ne comptent pas encore.
+      .filter(e => e.date_debut <= finStr && e.date_fin >= debutStr && !Number(e.provisoire))
       .sort((a, b) => (a.heure_debut ?? '').localeCompare(b.heure_debut ?? ''));
     setEvenements(data as Evenement[]);
   };
