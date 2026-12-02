@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { ageCode, niveauCode } from "../../lib/codesSyracuse";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -78,37 +79,6 @@ function tempsCode(str?: string): string | null {
   if (mins <= 90) return "1H";
   if (mins <= 180) return "2H";
   return "4H";
-}
-
-// Couleur + étoiles → code âge WIKILUDO ($b)
-const AGE_MAP: Record<string, Record<number, string>> = {
-  vert:  { 1: "2A",  2: "3A",  3: "5A"  },
-  rose:  { 1: "6A",  2: "7A"              },
-  bleu:  { 1: "8A",  2: "10A"             },
-  rouge: { 1: "12A", 2: "14A"             },
-};
-
-function ageCode(couleur?: string, etoiles?: string): string | null {
-  const c = couleur?.toLowerCase().trim();
-  const e = parseInt(etoiles || "1") || 1;
-  return AGE_MAP[c ?? ""]?.[e] ?? null;
-}
-
-// Couleur + étoiles → code niveau WIKILUDO ($e)
-// rose → Jaune (le Jaune WIKILUDO = rose Ludotool)
-const NIVEAU_COULEUR: Record<string, string> = {
-  vert:  "Vert",
-  rose:  "Jaune",
-  bleu:  "Bleu",
-  rouge: "Rouge",
-};
-
-function niveauCode(couleur?: string, etoiles?: string): string | null {
-  const c = couleur?.toLowerCase().trim();
-  const wikiludo = NIVEAU_COULEUR[c ?? ""];
-  if (!wikiludo) return null;
-  const e = parseInt(etoiles || "1") || 1;
-  return `${wikiludo} ${e}`;
 }
 
 // ─── Constructeur ISO2709 ─────────────────────────────────────────────────────
@@ -607,7 +577,7 @@ export default function ExportPage() {
             <span className="bg-blue-50 text-blue-600 font-bold px-2 py-1 rounded-lg">$a/$f Nb joueurs (AP1–AP8 / JQ2–JQ13)</span>
             <span className="bg-amber-50 text-amber-600 font-bold px-2 py-1 rounded-lg">$b Âge (2A–14A depuis couleur+étoiles)</span>
             <span className="bg-emerald-50 text-emerald-600 font-bold px-2 py-1 rounded-lg">$d Temps (5M–4H)</span>
-            <span className="bg-purple-50 text-purple-600 font-bold px-2 py-1 rounded-lg">$e Niveau (Vert/Jaune/Bleu/Rouge + étoiles)</span>
+            <span className="bg-purple-50 text-purple-600 font-bold px-2 py-1 rounded-lg">$e Niveau (Vert/Rose/Bleu/Rouge/Jaune + étoiles)</span>
             <span className="bg-slate-50 text-slate-500 font-bold px-2 py-1 rounded-lg">$c Mécanique</span>
           </div>
           <p className="text-xs text-slate-400">
