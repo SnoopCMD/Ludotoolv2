@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useIsMobile } from "../../lib/useIsMobile";
 import BoutonScan from "../../components/ScanCodeBarre";
 import ScanNouveautes, { datesEntreeSalle, type JeuScanNouveaute } from "../../components/ScanNouveautes";
+import { estDepassee, formaterJour } from "../../lib/datesSalle";
 
 type JeuNouveaute = {
   id: string | number;
@@ -26,19 +27,7 @@ const COULEURS: { id: string; hex: string }[] = [
 const MAX_SALLE_JEUX = 12;
 const MAX_PREMIERS_JEUX = 10;
 
-const formaterDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
-};
-
-const estDepassee = (dateStr?: string | null) => {
-  if (!dateStr) return false;
-  const sortie = new Date(dateStr);
-  const aujourdhui = new Date();
-  aujourdhui.setHours(0, 0, 0, 0);
-  return sortie <= aujourdhui;
-};
+const formaterDate = formaterJour;
 
 export default function NouveautesPage() {
   const isMobile = useIsMobile();

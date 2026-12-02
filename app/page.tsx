@@ -14,6 +14,7 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useCouleurProfil } from "../lib/useCouleurProfil";
+import { estDepassee } from "../lib/datesSalle";
 
 // ─── Constantes planning ──────────────────────────────────────────────────────
 
@@ -566,7 +567,7 @@ export default function AccueilPage() {
   const joursVisibles = isMobile ? joursAffiches.slice(jourMobile, jourMobile + 1) : joursAffiches;
   const nbColonnes = joursVisibles.length;
 
-  const rotationAlertes = nouveautes.filter(j => j.date_sortie && new Date(j.date_sortie) <= new Date());
+  const rotationAlertes = nouveautes.filter(j => estDepassee(j.date_sortie));
   const totalCount = alertes.length + rappels.length + rotationAlertes.length + missions.length;
 
   return (
