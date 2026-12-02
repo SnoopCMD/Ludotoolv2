@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import NavBar from "../../components/NavBar";
 import { useIsMobile } from "../../lib/useIsMobile";
+import { ageCode, niveauCode } from "../../lib/codesSyracuse";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -97,13 +98,6 @@ const COULEUR_CODE: Record<string, string> = {
   vert: "VR", rose: "RS", bleu: "BL", rouge: "RG", jaune: "JN",
 };
 
-const AGE_MAP: Record<string, Record<number, string>> = {
-  vert: {1:"2A",2:"3A",3:"5A"}, rose: {1:"6A",2:"7A"},
-  bleu: {1:"8A",2:"10A"}, rouge: {1:"12A",2:"14A"},
-};
-const NIVEAU_COULEUR: Record<string, string> = { vert:"Vert", rose:"Jaune", bleu:"Bleu", rouge:"Rouge" };
-function ageCode(c?: string, e?: string) { return AGE_MAP[c?.toLowerCase()??'']?.[parseInt(e||'1')||1] ?? null; }
-function niveauCode(c?: string, e?: string) { const w = NIVEAU_COULEUR[c?.toLowerCase()??'']; return w ? `${w} ${parseInt(e||'1')||1}` : null; }
 function minJoueursCode(n: number) { return n <= 8 ? `AP${n}` : "AP8"; }
 function maxJoueursCode(n: number) { return n <= 13 ? `JQ${n}` : "JQ13"; }
 
