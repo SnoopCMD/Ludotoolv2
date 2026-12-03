@@ -5456,7 +5456,7 @@ export default function JvPage() {
 
       {nouvellesResas.length > 0 && (
         <div role="status" onClick={() => { setOnglet("reservations"); setNouvellesResas([]); }} style={{
-          position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, cursor: 'pointer',
+          position: 'fixed', bottom: 'calc(20px + var(--tabbar-h))', left: '50%', transform: 'translateX(-50%)', zIndex: 1000, cursor: 'pointer',
           background: 'var(--ink)', color: 'var(--cream)', borderRadius: 12, padding: '10px 16px', maxWidth: 'calc(100vw - 32px)',
           fontWeight: 700, fontSize: 14, boxShadow: '4px 4px 0 rgba(0,0,0,0.25)',
         }}>

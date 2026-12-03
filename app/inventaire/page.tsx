@@ -1770,7 +1770,7 @@ export default function InventairePage() {
 
 
   return (
-    <div style={{ minHeight: "100dvh", background: "var(--cream)", display: "flex", flexDirection: "column", paddingTop: "var(--nav-h)" }}>
+    <div style={{ minHeight: "100dvh", background: "var(--cream)", display: "flex", flexDirection: "column", paddingTop: "var(--nav-h)", paddingBottom: "var(--tabbar-h)" }}>
       <NavBar current="inventaire" />
 
       {/* ── Sticky header ── */}

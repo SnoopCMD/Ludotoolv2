@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "../components/AuthProvider";
 import ChatProvider from "../components/chat/ChatProvider";
+import AppInstallee from "../components/AppInstallee";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,9 +15,30 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'LudoTool',
-  description: '',
+  description: "L'outil de l'équipe de la ludothèque",
+  applicationName: 'LudoTool',
+  // Le manifeste (app/manifest.ts) est lié automatiquement par Next.
+  // iOS : sans ces balises, « Sur l'écran d'accueil » crée un simple favori
+  // qui rouvre Safari. Avec, l'icône lance LudoTool en plein écran.
+  // (Next émet à la fois apple-mobile-web-app-capable et mobile-web-app-capable.)
+  appleWebApp: {
+    capable: true,
+    title: 'LudoTool',
+    // « default » : texte de la barre d'état en noir, lisible sur la crème.
+    // (« black-translucent » forcerait un texte blanc, illisible ici.)
+    statusBarStyle: 'default',
+  },
+  formatDetection: { telephone: false, email: false, address: false },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180' }],
+  },
 };
 
 export const viewport = {
@@ -40,6 +62,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AuthProvider><ChatProvider>{children}</ChatProvider></AuthProvider>
+        <AppInstallee />
       </body>
     </html>
   );

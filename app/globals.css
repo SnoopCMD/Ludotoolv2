@@ -36,6 +36,13 @@
   --page-pad-y: 28px;
   /* Cible tactile minimale (recommandation WCAG 2.2 / iOS HIG). */
   --tap: 44px;
+
+  /* Zones de sécurité (encoche, barre d'accueil) : 0 hors app plein écran. */
+  --safe-top: 0px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Hauteur de la barre d'onglets du bas (téléphone seulement, voir plus bas).
+     Tout ce qui est fixé en bas de l'écran doit s'en décaler. */
+  --tabbar-h: 0px;
 }
 
 /* ── Base ── */
@@ -169,7 +176,7 @@ body::before {
 /* ── Page wrapper ── */
 .pop-page {
   min-height: calc(100dvh - var(--nav-h));
-  padding: calc(var(--nav-h) + var(--page-pad-y)) var(--page-pad-x) var(--page-pad-y);
+  padding: calc(var(--nav-h) + var(--page-pad-y)) var(--page-pad-x) calc(var(--page-pad-y) + var(--tabbar-h));
   padding-left: max(var(--page-pad-x), env(safe-area-inset-left));
   padding-right: max(var(--page-pad-x), env(safe-area-inset-right));
   position: relative;
@@ -251,7 +258,8 @@ body::before {
 
 @media (max-width: 640px) {
   :root {
-    --nav-h: 56px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --nav-h: calc(56px + var(--safe-top));
     --page-pad-x: 14px;
     --page-pad-y: 18px;
 
@@ -386,7 +394,7 @@ body::before {
 @keyframes chatEntree { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .chat-panneau { animation: chatEntree 0.16s ease-out; }
 @keyframes chatToast { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
-.chat-toast { animation: chatToast 0.18s ease-out; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+.chat-toast { animation: chatToast 0.18s ease-out; right: 16px; bottom: calc(16px + max(var(--tabbar-h), env(safe-area-inset-bottom))); }
 /* Panneau ouvert : la notification se met à sa gauche pour ne pas cacher la saisie… */
 .chat-toast-panneau { right: calc(min(400px, 100vw) + 16px); }
 /* …et en haut sur téléphone, où le panneau prend toute la largeur. */
@@ -565,4 +573,123 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   .inv-glisse-droite, .inv-glisse-gauche, .inv-ligne { animation: none; }
   .inv-onglet, .inv-classeur, .inv-rangee { transition: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   APPLICATION MOBILE — barre d'onglets du bas, feuille « Plus »
+   et réglages propres à l'app installée (écran d'accueil).
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  /* La barre n'existe que sur les pages qui ont la navigation : les
+     sous-pages (pièces, réparations…) gardent tout l'écran. */
+  :root:has(.ludo-tabbar) { --tabbar-h: calc(62px + var(--safe-bottom)); }
+
+  /* Au doigt, pas de rectangle gris au tap ni de menu « copier le lien »
+     sur la navigation : ça trahit la page web. */
+  * { -webkit-tap-highlight-color: transparent; }
+  .ludo-nav, .ludo-tabbar, .ludo-feuille { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+
+.ludo-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  /* Sous les fenêtres modales (z ≥ 50), au-dessus du contenu. */
+  z-index: 45;
+  height: var(--tabbar-h);
+  padding: 0 max(6px, env(safe-area-inset-left)) var(--safe-bottom) max(6px, env(safe-area-inset-right));
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch;
+  background: var(--cream);
+  border-top: 3px solid var(--ink);
+  box-shadow: 0 -4px 0 rgba(0, 0, 0, 0.05);
+}
+
+.ludo-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; padding: 6px 0 4px;
+  background: none; border: 0; font-family: inherit; cursor: pointer;
+  color: rgba(0, 0, 0, 0.55); text-decoration: none;
+}
+.ludo-tab-icone {
+  position: relative; width: 54px; height: 31px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid transparent;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.ludo-tab-libelle {
+  font-size: 11px; font-weight: 700; line-height: 1.1; letter-spacing: 0.01em;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ludo-tab[data-actif] { color: var(--ink); }
+.ludo-tab[data-actif] .ludo-tab-icone {
+  background: var(--tab-couleur); border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink); transform: translateY(-1px);
+}
+.ludo-tab[data-actif] .ludo-tab-libelle { font-weight: 900; }
+.ludo-tab:active .ludo-tab-icone { transform: scale(0.92); }
+.ludo-tab-pastille { position: absolute; top: -6px; right: 1px; display: flex; }
+
+@keyframes ludoFondEntree { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ludoFeuilleEntree { from { transform: translateY(100%); } to { transform: none; } }
+
+.ludo-feuille-fond {
+  position: fixed; left: 0; right: 0; top: var(--nav-h); bottom: var(--tabbar-h);
+  z-index: 44;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  animation: ludoFondEntree 0.18s ease-out;
+  overflow: hidden;
+}
+.ludo-feuille {
+  background: var(--cream);
+  border-top: 3px solid var(--ink);
+  border-radius: 18px 18px 0 0;
+  padding: 8px max(14px, env(safe-area-inset-left)) 16px max(14px, env(safe-area-inset-right));
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px;
+  animation: ludoFeuilleEntree 0.24s cubic-bezier(.2, .9, .25, 1);
+}
+.ludo-feuille-poignee { width: 40px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.2); margin: 0 auto 4px; }
+.ludo-feuille-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ludo-tuile {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 92px; padding: 12px 6px;
+  background: var(--white); color: var(--ink); text-decoration: none;
+  border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.ludo-tuile:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.ludo-tuile[data-actif] { background: var(--tab-couleur); }
+.ludo-tuile-icone {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--tab-couleur); border: 2px solid var(--ink);
+}
+.ludo-tuile[data-actif] .ludo-tuile-icone { background: var(--white); }
+.ludo-tuile-libelle { font-size: 13px; font-weight: 800; text-align: center; line-height: 1.15; }
+.ludo-feuille-action {
+  min-height: 48px; width: 100%;
+  font-family: inherit; font-size: 15px; font-weight: 800; color: var(--ink);
+  background: var(--white); border: 2px solid var(--ink); border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.ludo-feuille-action:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.ludo-feuille-action-forte { background: var(--vert); }
+.ludo-aide-ios {
+  margin: 0; padding: 12px 14px 12px 32px;
+  background: var(--white); border: 2px dashed rgba(0, 0, 0, 0.3); border-radius: 12px;
+  font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px;
+}
+
+/* ── App installée (lancée depuis l'écran d'accueil) ──
+   L'attribut est posé par components/AppInstallee.tsx. */
+html[data-standalone], html[data-standalone] body {
+  /* Pas d'élastique qui laisse voir le vide sous la page, ni de
+     « tirer pour recharger » accidentel : comportement d'app native. */
+  overscroll-behavior-y: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ludo-feuille, .ludo-feuille-fond { animation: none; }
+  .ludo-tab-icone, .ludo-tuile { transition: none; }
 }
