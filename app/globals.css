@@ -54,8 +54,16 @@ html, body {
   height: 100%;
   background: var(--cream);
   color: var(--ink);
-  overflow-x: hidden;
+  /* « clip » et non « hidden » : hidden ferait de <body> le conteneur de
+     défilement (la fenêtre ne défilerait plus, la barre d'adresse mobile ne
+     se replierait pas, les sticky/fixed se comporteraient mal). */
+  overflow-x: clip;
 }
+
+/* Un champ dans une ligne flex garde sinon sa largeur « naturelle »
+   (~20 caractères, 185 px pour une date sous Chrome) et pousse la ligne
+   hors de l'écran sur téléphone. */
+input, select, textarea { min-width: 0; max-width: 100%; }
 
 body {
   font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
@@ -693,3 +701,57 @@ html[data-standalone], html[data-standalone] body {
   .ludo-feuille, .ludo-feuille-fond { animation: none; }
   .ludo-tab-icone, .ludo-tuile { transition: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   COMPOSANTS « APP » RÉUTILISABLES (pensés d'abord pour le téléphone)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Flèche de navigation dans une barre de période (◀ mois ▶). */
+.app-fleche {
+  flex-shrink: 0; width: var(--tap); height: var(--tap);
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--ink); border-radius: 8px; background: var(--cream);
+  font-size: 15px; color: var(--ink); cursor: pointer; font-family: inherit;
+}
+.app-fleche:active { transform: scale(0.94); background: var(--yellow); }
+
+/* Sélecteur segmenté (Mois | Semaine). */
+.app-segment {
+  flex: 1; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 4px; padding: 4px;
+  background: var(--white); border: var(--border-card); border-radius: 10px; box-shadow: var(--shadow-card);
+}
+.app-segment > button {
+  min-height: 36px; border: 2px solid transparent; border-radius: 7px; background: transparent;
+  font-family: inherit; font-weight: 700; font-size: 14px; color: rgba(0, 0, 0, 0.55); cursor: pointer;
+}
+.app-segment > button[data-actif] { background: var(--yellow); color: var(--ink); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); font-weight: 900; }
+
+/* Puce d'action, et rangée de puces qui défile horizontalement. */
+.app-puce {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;
+  min-height: 40px; padding: 0 14px;
+  background: var(--white); color: var(--ink); border: 2px solid var(--ink); border-radius: 20px;
+  box-shadow: 2px 2px 0 var(--ink); font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.app-puce:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+.app-puce[data-actif] { background: var(--yellow); }
+.app-puces {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  /* Déborde jusqu'aux bords de l'écran : on voit que ça défile. */
+  margin-inline: calc(-1 * var(--page-pad-x)); padding: 2px var(--page-pad-x) 4px;
+  scroll-padding-inline: var(--page-pad-x);
+}
+.app-puces::-webkit-scrollbar { display: none; }
+
+/* Bouton d'action principal, rond et flottant au-dessus de la barre d'onglets. */
+.app-fab {
+  position: fixed; z-index: 44;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + max(var(--tabbar-h), var(--safe-bottom)));
+  width: 58px; height: 58px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--ink); color: var(--cream); border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--vert), 0 6px 16px rgba(0, 0, 0, 0.25);
+  font-size: 32px; font-weight: 400; line-height: 1; cursor: pointer; font-family: inherit;
+}
+.app-fab:active { transform: scale(0.93); }

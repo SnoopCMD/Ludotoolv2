@@ -974,7 +974,7 @@ function ModalJeu({
                   )}
                   <input type="text" value={form.image_url ?? ""} onChange={e => set("image_url", e.target.value || null)}
                     placeholder="https://… (auto-rempli par la recherche)"
-                    className="pop-input" style={{ flex: 1 }} />
+                    className="pop-input" style={{ flex: 1, minWidth: 0 }} />
                 </div>
               </div>
 
@@ -1142,7 +1142,7 @@ function ModalRotation({
 
         {/* Header */}
         <div style={{ background: headerBgR, padding: '20px 24px 20px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2.5px solid var(--ink)', flexShrink: 0 }}>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h2 className="bc" style={{ fontSize: 26, color: 'var(--ink)', margin: 0, lineHeight: 1 }}>
               File d&apos;attente — {SLOT_LABEL[slot]}
             </h2>
@@ -2051,7 +2051,7 @@ function ModalReservation({
 
         {/* Header */}
         <div style={{ background: 'var(--vert)', padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2.5px solid var(--ink)', flexShrink: 0 }}>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h2 className="bc" style={{ fontSize: 26, color: 'var(--ink)', margin: 0, lineHeight: 1 }}>Nouvelle réservation</h2>
           </div>
           <button onClick={onClose} style={{ width: 36, height: 36, border: '2.5px solid var(--ink)', borderRadius: 8, background: 'var(--white)', fontWeight: 900, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>✕</button>
@@ -2849,7 +2849,7 @@ function ModalCorrectionSemaine({
 
         {/* Header */}
         <div style={{ background: CONSOLE_BG_CS[consoleName] ?? 'var(--cream2)', padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2.5px solid var(--ink)', flexShrink: 0 }}>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h2 className="bc" style={{ fontSize: 24, color: 'var(--ink)', margin: 0, lineHeight: 1 }}>Corriger les réservations</h2>
             <p style={{ fontSize: 11, fontWeight: 700, color: 'rgba(0,0,0,0.45)', marginTop: 4 }}>{SLOT_LABEL[slot]} · modifier le jeu des créneaux passés</p>
           </div>
@@ -4418,7 +4418,7 @@ function TableBlockEditor({
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 10px', borderTop: `1px solid ${borderColor}`, background: 'rgba(0,0,0,0.02)' }}>
         <button onClick={addRow} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: 'rgba(0,0,0,0.45)' }}>+ Ligne</button>
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: 1, minWidth: 0 }} />
         <button onClick={onDelete} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: 11, color: 'rgba(0,0,0,0.3)' }}>🗑 Supprimer le tableau</button>
       </div>
     </div>
@@ -4477,7 +4477,7 @@ function ListBlockEditor({
         <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(0,0,0,0.4)' }}>
           {block.variant === 'numbered' ? '1·2·3 Liste numérotée' : '☑ Liste à cocher'}
         </span>
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: 1, minWidth: 0 }} />
         <button onClick={onDelete} style={{ border: 'none', background: 'none', cursor: 'pointer', fontSize: 11, color: 'rgba(0,0,0,0.3)', padding: 0 }}>🗑</button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -4846,7 +4846,7 @@ function ModalNoteDetail({
               }}
             />
           ))}
-          <div style={{ flex: 1 }} />
+          <div style={{ flex: 1, minWidth: 0 }} />
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'rgba(0,0,0,0.35)', padding: '0 2px', lineHeight: 1 }}>✕</button>
         </div>
 
@@ -5647,7 +5647,7 @@ export default function JvPage() {
           onSaved={handleResaUpdated}
           bandeau={rattrapage && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 16px', background: 'var(--ink)', color: 'var(--cream)', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
-              <span style={{ flex: 1 }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
                 🔗 Compléter les profils · {aCompleter.filter(r => !rattrapage.passes.includes(r.id)).length} créneau(x) restant(s){rattrapage.fait > 0 && ` · ${rattrapage.fait} fait${rattrapage.fait > 1 ? "s" : ""}`}
               </span>
               <button onClick={() => avancerRattrapage(false)} style={{ border: '1.5px solid var(--cream)', background: 'none', color: 'var(--cream)', borderRadius: 6, padding: '3px 10px', cursor: 'pointer', fontWeight: 800, fontSize: 11, fontFamily: 'inherit' }}>Passer ›</button>

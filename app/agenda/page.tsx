@@ -100,6 +100,49 @@ const estTempsEnPlus = (type: string) => !ABSENCE_TYPES.includes(type) && type !
  * calendrier imprimable. Décoché, il devient un événement normal.
  */
 const estProvisoire = (e: { provisoire?: number | boolean }) => !!Number(e.provisoire);
+
+/**
+ * Soirée jeux et demi-journées confirmées écrivent des horaires d'exception
+ * sur les membres, jour par jour (soirée : toute l'équipe ; demi-journée : les
+ * personnes concernées). Ces exceptions doivent suivre l'événement : quand il
+ * est supprimé ou que ses dates changent, celles des jours qu'il ne couvre
+ * plus sont retirées — sinon l'agenda montre des journées « fantômes »
+ * (13:00–00:00 sur toute une semaine…).
+ */
+const posesDesExceptions = (e: Evenement) => !estProvisoire(e) && (e.type === 'Soirée Jeux' || e.type.startsWith('Demi-'));
+const exceptionConcerne = (e: Evenement, membreId: string) => e.type === 'Soirée Jeux' || e.membres.includes(membreId);
+
+function retirerExceptionsEvenements(
+  equipe: MembreEquipe[], retires: Evenement[], restants: Evenement[],
+): { equipe: MembreEquipe[]; modifies: string[] } {
+  const aRetirer = retires.filter(posesDesExceptions);
+  if (!aRetirer.length) return { equipe, modifies: [] };
+  const idsRetires = new Set(aRetirer.map(e => e.id).filter(Boolean));
+  const autres = restants.filter(e => posesDesExceptions(e) && !(e.id && idsRetires.has(e.id)));
+  const modifies: string[] = [];
+  const suivant = equipe.map(m => {
+    const exceptions = m.horaires?.exceptions;
+    if (!exceptions) return m;
+    let copie: typeof exceptions | null = null;
+    for (const ev of aRetirer) {
+      if (!exceptionConcerne(ev, m.id) || !ev.date_debut || !ev.date_fin) continue;
+      for (const d of eachDayOfInterval({ start: new Date(ev.date_debut + 'T12:00:00'), end: new Date(ev.date_fin + 'T12:00:00') })) {
+        const dk = format(d, 'yyyy-MM-dd');
+        const ex = (copie ?? exceptions)[dk];
+        // Un échange d'horaires a sa propre logique : on n'y touche pas.
+        if (!ex || ex.isSwap) continue;
+        // Un autre événement qui pose encore une exception ce jour-là la garde.
+        if (autres.some(o => o.date_debut <= dk && o.date_fin >= dk && exceptionConcerne(o, m.id))) continue;
+        const c: typeof exceptions = copie ?? (copie = { ...exceptions });
+        delete c[dk];
+      }
+    }
+    if (!copie) return m;
+    modifies.push(m.id);
+    return { ...m, horaires: { ...m.horaires, exceptions: copie } };
+  });
+  return { equipe: suivant, modifies };
+}
 /** Hachures posées sur la couleur d'un événement provisoire. */
 const styleProvisoire = (e: { provisoire?: number | boolean }): React.CSSProperties => estProvisoire(e)
   ? { backgroundImage: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.75) 0 4px, transparent 4px 9px)", borderStyle: "dashed" }
@@ -1688,6 +1731,30 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
   const sauvegarderQuickEdit = async () => {
     if (!quickEditEv?.id) return;
+    // Nouvelles dates : les exceptions des jours qui ne sont plus couverts
+    // partent ; celles des jours ajoutés reprennent l'horaire du premier jour.
+    const ancien = evenementsTous.find(e => e.id === quickEditEv.id);
+    if (ancien && posesDesExceptions(ancien)) {
+      const nouveau = { ...ancien, type: quickEditEv.type, date_debut: quickEditEv.date_debut, date_fin: quickEditEv.date_fin };
+      const restants = evenementsTous.map(e => e.id === ancien.id ? nouveau : e);
+      const nettoye = retirerExceptionsEvenements(equipe, [ancien], restants);
+      if (posesDesExceptions(nouveau)) {
+        nettoye.equipe = nettoye.equipe.map(m => {
+          // Le modèle vient de l'équipe d'avant nettoyage : tous les jours de
+          // l'ancien événement viennent d'être retirés, on les repose ici.
+          const modele = equipe.find(e => e.id === m.id)?.horaires?.exceptions?.[ancien.date_debut];
+          if (!modele || modele.isSwap || !exceptionConcerne(nouveau, m.id)) return m;
+          const exceptions = { ...(m.horaires?.exceptions ?? {}) };
+          for (const d of eachDayOfInterval({ start: new Date(nouveau.date_debut + 'T12:00:00'), end: new Date(nouveau.date_fin + 'T12:00:00') })) {
+            const dk = format(d, 'yyyy-MM-dd');
+            if (!exceptions[dk]) exceptions[dk] = { ...modele };
+          }
+          if (!nettoye.modifies.includes(m.id)) nettoye.modifies.push(m.id);
+          return { ...m, horaires: { ...m.horaires, exceptions } };
+        });
+      }
+      await enregistrerHoraires(nettoye);
+    }
     await fetch(`/api/evenements/${quickEditEv.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1774,6 +1841,23 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
     let newEquipeState = isDraftMode ? [...draftEquipe] : [...equipe];
     let hasEquipeChanges = false;
     const membresToUpdate: string[] = [];
+
+    // Modification : les exceptions posées par l'ancienne version de
+    // l'événement (anciennes dates, ancien type) partent d'abord ; celles de
+    // la nouvelle version sont réécrites juste après.
+    const anciens = nouvelEvent.id
+      ? (editMode === 'series' && nouvelEvent.parent_id
+          ? activeEvenementsTous.filter(e => e.parent_id === nouvelEvent.parent_id)
+          : activeEvenementsTous.filter(e => e.id === nouvelEvent.id))
+      : [];
+    if (anciens.length) {
+      const nettoye = retirerExceptionsEvenements(newEquipeState, anciens, activeEvenementsTous);
+      if (nettoye.modifies.length) {
+        newEquipeState = nettoye.equipe;
+        hasEquipeChanges = true;
+        membresToUpdate.push(...nettoye.modifies);
+      }
+    }
 
     // Un événement provisoire ne touche pas encore aux horaires de l'équipe :
     // ils seront posés quand on le confirmera (décocher « provisoire » puis enregistrer).
@@ -1874,8 +1958,13 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
   const supprimerEvenement = async (id: string, deleteSeries: boolean = false, parentId?: string) => {
     const msg = deleteSeries ? "Voulez-vous vraiment supprimer TOUTE LA SÉRIE d'événements ?" : "Voulez-vous vraiment supprimer cet événement ?";
     if (!confirm(msg)) return;
-    
+
+    // Les horaires d'exception posés par l'événement partent avec lui.
+    const supprimes = activeEvenementsTous.filter(e => deleteSeries && parentId ? e.parent_id === parentId : e.id === id);
+    const nettoye = retirerExceptionsEvenements(activeEquipe, supprimes, activeEvenementsTous);
+
     if (isDraftMode) {
+      if (nettoye.modifies.length) setDraftEquipe(nettoye.equipe);
       if (deleteSeries && parentId) {
          const idsToDelete = draftEvenements.filter(e => e.parent_id === parentId).map(e => e.id!);
          setDraftEvenements(draftEvenements.filter(e => e.parent_id !== parentId));
@@ -1891,8 +1980,18 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       } else {
         await fetch(`/api/evenements/${id}`, { method: 'DELETE' });
       }
+      await enregistrerHoraires(nettoye);
       chargerEvenements();
     }
+  };
+
+  /** Enregistre les horaires des membres modifiés par un nettoyage d'exceptions. */
+  const enregistrerHoraires = async (nettoye: { equipe: MembreEquipe[]; modifies: string[] }) => {
+    if (!nettoye.modifies.length) return;
+    await Promise.all(nettoye.equipe.filter(m => nettoye.modifies.includes(m.id)).map(m =>
+      fetch(`/api/equipe/${m.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horaires: m.horaires }) })
+    ));
+    chargerEquipe();
   };
 
   const ouvrirEditionEvenement = (ev: Evenement, mode: 'single' | 'series' = 'single') => { 
@@ -2342,6 +2441,14 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
   const heuresA = membreActif ? calculerHeuresSemaine(membreActif.horaires?.semaineA) : 0;
   const heuresB = membreActif ? calculerHeuresSemaine(membreActif.horaires?.semaineB) : 0;
+  const ouvrirAjout = () => {
+    const dStr = format(dateActuelle, 'yyyy-MM-dd');
+    setNouvelEvent({...eventParDefaut, date_debut: dStr, date_fin: dStr});
+    setEditMode('single');
+    setRep({ active: false, interval: 1, period: 'weeks', date_limite: format(addMonths(new Date(), 1), 'yyyy-MM-dd'), rotation: false });
+    setShowEventModal(true);
+  };
+
   const moyenneHeures = (heuresA + heuresB) / 2;
   const diffHeures = membreActif ? moyenneHeures - membreActif.heures_hebdo_base : 0;
 
@@ -2350,7 +2457,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       <NavBar current="agenda" />
 
       {isDraftMode && (
-        <div style={{ position: "fixed", top: "var(--nav-h)", left: 0, right: 0, background: "#f97316", color: "#fff", zIndex: 9999, padding: isMobile ? "10px var(--page-pad-x)" : "12px 24px", display: "flex", flexDirection: "column", boxShadow: "0 4px 0 var(--ink)", borderBottom: "2.5px solid var(--ink)" }}>
+        <div style={{ position: "fixed", top: "var(--nav-h)", left: 0, right: 0, background: "#f97316", color: "#fff", zIndex: 46 /* sous les fenêtres (≥ 50), qui gardent ainsi leur en-tête et leur croix visibles */, padding: isMobile ? "10px var(--page-pad-x)" : "12px 24px", display: "flex", flexDirection: "column", boxShadow: "0 4px 0 var(--ink)", borderBottom: "2.5px solid var(--ink)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", maxWidth: "96%", margin: "0 auto", width: "100%", flexWrap: "wrap", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <span className="bc" style={{ fontSize: 15 }}>🛠️ Mode Prévision</span>
@@ -2415,6 +2522,57 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
+        {isMobile ? (
+          /* Téléphone : une barre de période, un sélecteur de vue et une
+             rangée d'actions qui défile — plus d'amas de boutons sur 4 lignes.
+             « Ajouter » devient le bouton rond flottant en bas à droite. */
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="pop-card" style={{ display: "flex", alignItems: "center", padding: 4, gap: 4 }}>
+              <button onClick={() => setDateActuelle(vue === "Mois" ? subMonths(dateActuelle, 1) : subWeeks(dateActuelle, 1))} aria-label={vue === "Mois" ? "Mois précédent" : "Semaine précédente"} className="app-fleche">◀</button>
+              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", position: "relative" }}>
+                <span className="bc" style={{ fontSize: 22, lineHeight: 1.05, textTransform: "capitalize", whiteSpace: "nowrap" }}>
+                  {format(dateActuelle, 'MMMM yyyy', { locale: fr })}
+                </span>
+                {vue === "Semaine" && (
+                  <span style={{ fontSize: 11, fontWeight: 800, color: "rgba(0,0,0,0.45)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    S{getISOWeek(dateActuelle)} · {format(startOfWeek(dateActuelle, { weekStartsOn: 1 }), 'd', { locale: fr })}–{format(endOfWeek(dateActuelle, { weekStartsOn: 1 }), 'd MMM', { locale: fr })}
+                  </span>
+                )}
+                {/* Sélecteurs natifs invisibles posés sur le titre : un tap ouvre la roue du téléphone. */}
+                <div style={{ position: "absolute", inset: 0, display: "flex", opacity: 0 }}>
+                  <select aria-label="Mois" value={dateActuelle.getMonth()} onChange={e => setDateActuelle(setMonth(dateActuelle, parseInt(e.target.value)))} style={{ flex: 1, minWidth: 0 }}>
+                    {Array.from({ length: 12 }).map((_, i) => <option key={i} value={i}>{format(new Date(2000, i, 1), 'MMMM', { locale: fr })}</option>)}
+                  </select>
+                  <select aria-label="Année" value={dateActuelle.getFullYear()} onChange={e => setDateActuelle(setYear(dateActuelle, parseInt(e.target.value)))} style={{ width: "38%" }}>
+                    {Array.from({ length: 10 }).map((_, i) => <option key={i} value={new Date().getFullYear() - 2 + i}>{new Date().getFullYear() - 2 + i}</option>)}
+                  </select>
+                </div>
+              </div>
+              <button onClick={() => setDateActuelle(vue === "Mois" ? addMonths(dateActuelle, 1) : addWeeks(dateActuelle, 1))} aria-label={vue === "Mois" ? "Mois suivant" : "Semaine suivante"} className="app-fleche">▶</button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8 }}>
+              <div className="app-segment" role="tablist" aria-label="Vue">
+                {(["Mois", "Semaine"] as const).map(v => (
+                  <button key={v} role="tab" aria-selected={vue === v} onClick={() => setVue(v)} data-actif={vue === v || undefined}>{v}</button>
+                ))}
+              </div>
+              <button onClick={() => setDateActuelle(new Date())} className="app-puce" style={{ flexShrink: 0 }}>Aujourd&apos;hui</button>
+            </div>
+
+            <div className="app-puces" role="toolbar" aria-label="Actions de l'agenda">
+              {!isDraftMode && (
+                <button onClick={toggleDraftMode} className="app-puce" style={{ background: "#fff7ed", borderColor: "#fb923c", color: "#ea580c" }}>🛠️ Prévision</button>
+              )}
+              <button onClick={() => setShowEventsListPanel(true)} className="app-puce">📋 Événements</button>
+              <button onClick={() => { setOngletMembre("profil"); setShowEquipePanel(true); }} className="app-puce">👥 Équipe</button>
+              <button onClick={() => setCalendrierPdf({ mois: [format(dateActuelle, 'yyyy-MM')], annee: dateActuelle.getFullYear(), horaires: true, sansLundiDimanche: true })} className="app-puce">🖨️ Calendrier PDF</button>
+              <button onClick={() => setShowSettings(!showSettings)} className="app-puce" data-actif={showSettings || undefined}>🎨 Couleurs</button>
+            </div>
+
+            <button onClick={ouvrirAjout} className="app-fab" aria-label="Ajouter un événement">+</button>
+          </div>
+        ) : (
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div>
@@ -2455,15 +2613,10 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
             <button onClick={() => setCalendrierPdf({ mois: [format(dateActuelle, 'yyyy-MM')], annee: dateActuelle.getFullYear(), horaires: true, sansLundiDimanche: true })} className="pop-btn pop-btn-outline" title="Calendrier du mois à imprimer (A4 paysage, noir et blanc)" style={{ fontSize: isMobile ? 12 : 13, padding: isMobile ? "4px 10px" : undefined, minHeight: isMobile ? 34 : undefined }}>Calendrier PDF</button>
             <button onClick={() => { setOngletMembre("profil"); setShowEquipePanel(true); }} className="pop-btn pop-btn-outline" style={{ fontSize: isMobile ? 12 : 13, padding: isMobile ? "4px 10px" : undefined, minHeight: isMobile ? 34 : undefined }}>Équipe</button>
             <button onClick={() => setShowSettings(!showSettings)} className="pop-btn pop-btn-outline" style={{ fontSize: isMobile ? 12 : 13, padding: isMobile ? "4px 10px" : "6px 10px", minHeight: isMobile ? 34 : undefined }}>Réglages</button>
-            <button onClick={() => {
-              const dStr = format(dateActuelle, 'yyyy-MM-dd');
-              setNouvelEvent({...eventParDefaut, date_debut: dStr, date_fin: dStr});
-              setEditMode('single');
-              setRep({ active: false, interval: 1, period: 'weeks', date_limite: format(addMonths(new Date(), 1), 'yyyy-MM-dd'), rotation: false });
-              setShowEventModal(true);
-            }} className="pop-btn pop-btn-dark" style={{ fontSize: isMobile ? 12 : 13, padding: isMobile ? "4px 12px" : undefined, minHeight: isMobile ? 34 : undefined }}>+ Ajouter</button>
+            <button onClick={ouvrirAjout} className="pop-btn pop-btn-dark" style={{ fontSize: isMobile ? 12 : 13, padding: isMobile ? "4px 12px" : undefined, minHeight: isMobile ? 34 : undefined }}>+ Ajouter</button>
           </div>
         </div>
+        )}
 
         {/* Sélecteur de jour — la grille Semaine mobile n'affiche qu'une colonne */}
         {isMobile && vue === "Semaine" && (
@@ -3113,7 +3266,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                           <input type="text" value={membreActif.nom} onChange={e => setMembreActif({...membreActif, nom: e.target.value})} className="pop-input" style={{ width: "100%" }} />
                         </div>
                         <div style={{ display: "flex", gap: 10 }}>
-                          <div style={{ flex: 1 }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
                             <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 5 }}>Rôle</span>
                             <input type="text" value={membreActif.role} onChange={e => setMembreActif({...membreActif, role: e.target.value})} className="pop-input" style={{ width: "100%" }} />
                           </div>
@@ -3269,13 +3422,13 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                                     ))}
                                   </div>
                                   <div style={{ display: "flex", gap: 8 }}>
-                                    <div style={{ flex: 1 }}>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
                                       <span style={{ fontSize: 9, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 4 }}>Début</span>
                                       <input type="date" value={newAbsHS.debut}
                                         onChange={e => setNewAbsHS({...newAbsHS, debut: e.target.value, fin: e.target.value > newAbsHS.fin ? e.target.value : newAbsHS.fin})}
                                         className="pop-input" style={{ width: "100%", fontSize: 12 }} />
                                     </div>
-                                    <div style={{ flex: 1 }}>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
                                       <span style={{ fontSize: 9, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 4 }}>Fin</span>
                                       <input type="date" value={newAbsHS.fin} min={newAbsHS.debut}
                                         onChange={e => setNewAbsHS({...newAbsHS, fin: e.target.value})}
@@ -3559,12 +3712,12 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
               {/* Dates */}
               <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 6 }}>Le (Début)</span>
                   <input type="date" value={nouvelEvent.date_debut} onChange={e => handleDateDebutChange(e.target.value)} className="pop-input" style={{ width: "100%", fontSize: 13 }} />
                 </div>
                 {(!rep.active && editMode === 'single') && (
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 6 }}>Au (Fin)</span>
                     <input type="date" value={nouvelEvent.date_fin} min={nouvelEvent.date_debut} onChange={e => setNouvelEvent({...nouvelEvent, date_fin: e.target.value})} className="pop-input" style={{ width: "100%", fontSize: 13 }} />
                   </div>
@@ -3573,11 +3726,11 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
 
               {/* Heures */}
               <div style={{ display: "flex", gap: 10, opacity: isTimeDisabled ? 0.3 : 1, pointerEvents: isTimeDisabled ? "none" : "auto" }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 6 }}>{mainTypeUI === GLISSEMENT ? 'Nouveaux horaires : de' : 'De (optionnel)'}</span>
                   <input type="time" value={nouvelEvent.heure_debut || ''} onChange={e => setNouvelEvent({...nouvelEvent, heure_debut: e.target.value})} className="pop-input" style={{ width: "100%", fontSize: 13 }} />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.07em", color: "rgba(0,0,0,0.4)", display: "block", marginBottom: 6 }}>{mainTypeUI === GLISSEMENT ? 'à' : 'À (optionnel)'}</span>
                   <input type="time" value={nouvelEvent.heure_fin || ''} onChange={e => setNouvelEvent({...nouvelEvent, heure_fin: e.target.value})} className="pop-input" style={{ width: "100%", fontSize: 13 }} />
                 </div>
@@ -3736,18 +3889,22 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       {showPlanningModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(var(--nav-h) + 12px) 12px 12px" }}
           onClick={e => { if (e.target === e.currentTarget) setShowPlanningModal(false); }}>
-          <div className="pop-card" style={{ width: "100%", maxWidth: 1400, height: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            {/* Header */}
-            <div style={{ background: "var(--ink)", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
-              <span className="bc" style={{ fontSize: 22, color: "var(--cream)" }}>Planning</span>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div className="pop-card" style={{ width: "100%", maxWidth: 1400, height: "90vh", maxHeight: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            {/* Header — sur téléphone : titre + croix sur la première ligne
+                (toujours visibles), navigation de semaine, puis les actions. */}
+            <div style={{ background: "var(--ink)", padding: isMobile ? "10px 12px" : "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: isMobile ? 8 : 12, flexShrink: 0 }}>
+              <span className="bc" style={{ fontSize: 22, color: "var(--cream)", order: 0 }}>Planning</span>
+              {isMobile && (
+                <button onClick={() => setShowPlanningModal(false)} aria-label="Fermer le planning" style={{ order: 1, width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", cursor: "pointer", color: "var(--white)", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+              )}
+              <div style={{ display: "flex", gap: isMobile ? 6 : 8, alignItems: "center", flexWrap: "wrap", order: 2, width: isMobile ? "100%" : undefined }}>
                 <button onClick={() => setPlanningDate(subWeeks(planningDate, 1))} className="pop-btn" style={{ padding: "6px 10px", background: "rgba(255,255,255,0.1)", color: "var(--white)", border: "1.5px solid rgba(255,255,255,0.2)" }}>◀</button>
-                <span style={{ color: "var(--white)", fontSize: 13, fontWeight: 700, minWidth: 220, textAlign: "center" }}>
+                <span style={{ color: "var(--white)", fontSize: 13, fontWeight: 700, minWidth: isMobile ? 0 : 220, flex: isMobile ? 1 : undefined, textAlign: "center" }}>
                   S{getISOWeek(planningDate)} · {format(startOfWeek(planningDate, { weekStartsOn: 1 }), 'd', { locale: fr })}–{format(endOfWeek(planningDate, { weekStartsOn: 1 }), 'd MMM yyyy', { locale: fr })}
                 </span>
                 <button onClick={() => setPlanningDate(addWeeks(planningDate, 1))} className="pop-btn" style={{ padding: "6px 10px", background: "rgba(255,255,255,0.1)", color: "var(--white)", border: "1.5px solid rgba(255,255,255,0.2)" }}>▶</button>
                 <button onClick={() => setPlanningDate(new Date())} className="pop-btn" style={{ fontSize: 11, padding: "6px 10px", background: "rgba(255,255,255,0.1)", color: "var(--white)", border: "1.5px solid rgba(255,255,255,0.2)" }}>Auj.</button>
-                <button onClick={savePlanningWeek} disabled={savingPlanning} className="pop-btn" style={{ fontSize: 12, padding: "6px 16px", background: savingPlanning ? "rgba(168,224,99,0.3)" : "var(--vert)", color: "var(--ink)", border: "2px solid rgba(255,255,255,0.4)", fontWeight: 900, marginLeft: 8 }}>{savingPlanning ? '…' : '✓ Enregistrer'}</button>
+                <button onClick={savePlanningWeek} disabled={savingPlanning} className="pop-btn" style={{ fontSize: 12, padding: "6px 16px", background: savingPlanning ? "rgba(168,224,99,0.3)" : "var(--vert)", color: "var(--ink)", border: "2px solid rgba(255,255,255,0.4)", fontWeight: 900, marginLeft: isMobile ? 0 : 8 }}>{savingPlanning ? '…' : '✓ Enregistrer'}</button>
                 {(() => {
                   // Combien de créneaux de la semaine manquent de monde (blocs vides compris).
                   const n = slotsVisibles(planningSlots).filter(s => planningDays.some(j => format(j, 'yyyy-MM-dd') === s.dateKey) && !planningJoursFeries[s.dateKey] && s.membreIds.length > 0 && sousEffectif(s, blocs ?? [])).length;
@@ -3760,7 +3917,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                 <button onClick={() => setShowBlocs(true)} disabled={!blocs} className="pop-btn" style={{ fontSize: 12, padding: "6px 14px", background: "rgba(255,255,255,0.1)", color: "var(--white)", border: "1.5px solid rgba(255,255,255,0.3)" }}>Blocs</button>
                 <button onClick={() => { setPdfSemaines([planningDate]); setPdfNavDate(planningDate); setShowPdfSelector(true); }} className="pop-btn" style={{ fontSize: 12, padding: "6px 14px", background: "rgba(255,255,255,0.1)", color: "var(--white)", border: "1.5px solid rgba(255,255,255,0.3)" }}>PDF</button>
                 <button onClick={() => { setSelectionMode(prev => !prev); setSelectedSlotIds(new Set()); setShowPasteCalendar(false); }} className="pop-btn" style={{ fontSize: 12, padding: "6px 14px", background: selectionMode ? "var(--yellow)" : "rgba(255,255,255,0.1)", color: selectionMode ? "var(--ink)" : "var(--white)", border: selectionMode ? "2px solid rgba(0,0,0,0.3)" : "1.5px solid rgba(255,255,255,0.3)" }}>Sélect.</button>
-                <button onClick={() => setShowPlanningModal(false)} style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", cursor: "pointer", color: "var(--white)", fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                {!isMobile && <button onClick={() => setShowPlanningModal(false)} aria-label="Fermer le planning" style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", cursor: "pointer", color: "var(--white)", fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>}
               </div>
             </div>
             <div style={{ height: 5, background: "linear-gradient(90deg,#a8e063 0%,#a8e063 16.6%,#f472b6 16.6%,#f472b6 33.2%,#60a5fa 33.2%,#60a5fa 49.8%,#f87171 49.8%,#f87171 66.4%,#fb923c 66.4%,#fb923c 83%,#c084fc 83%,#c084fc 100%)", flexShrink: 0 }} />
@@ -4419,7 +4576,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
           <div key="day-popup" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(var(--nav-h) + 12px) 12px 12px" }}
             onClick={e => { if (e.target === e.currentTarget) setSelectedDay(null); }}>
             <div style={{ position: "relative", width: "100%", maxWidth: 420, display: "flex", flexDirection: "column", maxHeight: "calc(100dvh - var(--nav-h) - 56px)" }}>
-              <VacancePastilles zones={zonesVacancesSel} size={30} style={{ position: "absolute", top: -16, right: -12, zIndex: 10, gap: 5 }} />
+              {/* Sur téléphone la fenêtre touche presque les bords : les pastilles restent dans l'écran. */}
+              <VacancePastilles zones={zonesVacancesSel} size={isMobile ? 24 : 30} style={{ position: "absolute", top: isMobile ? -12 : -16, right: isMobile ? 6 : -12, zIndex: 10, gap: 5 }} />
               <div className="pop-card" style={{ width: "100%", maxHeight: "100%", overflow: "hidden", display: "flex", flexDirection: "column" }}>
               <div style={{ background: "var(--ink)", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
                 <div>
@@ -4620,13 +4778,13 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
                 </button>
               </div>
               <div style={{ display: "flex", gap: 12 }}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <label className="bc" style={{ fontSize: 10, letterSpacing: "0.08em", display: "block", marginBottom: 5 }}>Début</label>
                   <input type="date" value={quickEditEv.date_debut}
                     onChange={e => setQuickEditEv({...quickEditEv, date_debut: e.target.value, date_fin: e.target.value > quickEditEv.date_fin ? e.target.value : quickEditEv.date_fin})}
                     className="pop-input" style={{ width: "100%", fontSize: 13 }} />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <label className="bc" style={{ fontSize: 10, letterSpacing: "0.08em", display: "block", marginBottom: 5 }}>Fin</label>
                   <input type="date" value={quickEditEv.date_fin} min={quickEditEv.date_debut}
                     onChange={e => setQuickEditEv({...quickEditEv, date_fin: e.target.value})}

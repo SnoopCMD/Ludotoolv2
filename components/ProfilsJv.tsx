@@ -608,7 +608,7 @@ function ModalProfil({ initial, onFermer, onEnregistre, onSupprime }: {
         </div>
         <div style={{ display: "flex", gap: 10, padding: "14px 20px", borderTop: "2.5px solid var(--ink)", background: "var(--cream2)" }}>
           {p.id && <button onClick={supprimer} className="pop-btn pop-btn-outline" style={{ color: "var(--rouge)" }}>Supprimer</button>}
-          <span style={{ flex: 1 }} />
+          <span style={{ flex: 1, minWidth: 0 }} />
           <button onClick={onFermer} className="pop-btn pop-btn-outline">Annuler</button>
           <button onClick={enregistrer} disabled={!p.prenom?.trim() || envoi} className="pop-btn pop-btn-dark"
             style={{ opacity: !p.prenom?.trim() || envoi ? 0.4 : 1 }}>{envoi ? "…" : "Enregistrer"}</button>

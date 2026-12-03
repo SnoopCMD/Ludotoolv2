@@ -605,7 +605,7 @@ function PaletteVolantes({ conversation, onFermer }: { conversation: string; onF
         <ChoixGif hauteur={200} onChoisir={g => lancerVolante(conversation, { gif: { url: g.url, mp4: g.mp4, largeur: g.largeur, hauteur: g.hauteur } })} />
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, paddingTop: 6, borderTop: "1.5px solid rgba(0,0,0,0.08)", fontSize: 11, fontWeight: 600, color: "rgba(0,0,0,0.5)" }}>
-        <span style={{ flex: 1 }}>{direct ? "Elles montent sur l'écran de toute l'équipe." : "Direct coupé : toi seul les vois."}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>{direct ? "Elles montent sur l'écran de toute l'équipe." : "Direct coupé : toi seul les vois."}</span>
         <button onClick={() => changerMuet(!muet)} style={{ ...lienBouton, fontSize: 11, color: "rgba(0,0,0,0.6)" }}>
           {muet ? "🔕 Réactivées chez moi" : "🔔 Les couper chez moi"}
         </button>

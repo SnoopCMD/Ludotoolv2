@@ -69,6 +69,7 @@ export default function NavBar({ current }: { current?: Page }) {
   const suggVisibles = compteId ? suggCount : 0;
 
   return (
+    <>
     <nav
       className="ludo-nav"
       style={{
@@ -182,14 +183,11 @@ export default function NavBar({ current }: { current?: Page }) {
       </div>
 
       {/* Sur téléphone les onglets passent en bas : on pousse messagerie + compte à droite. */}
-      <div className="mobile-only" style={{ flex: 1 }} />
+      <div className="mobile-only" style={{ flex: 1, minWidth: 0 }} />
 
       <BoutonChat />
 
       <CompteMenu />
-
-      {/* Téléphone : navigation principale en bas de l'écran, à portée de pouce. */}
-      <BarreOnglets activePage={activePage} alertCount={alertCount} suggCount={suggVisibles} />
 
       {/* Rainbow strip */}
       <div style={{
@@ -201,6 +199,13 @@ export default function NavBar({ current }: { current?: Page }) {
         pointerEvents: "none",
       }} />
     </nav>
+
+    {/* Téléphone : navigation principale en bas de l'écran, à portée de pouce.
+        Hors de la <nav> exprès : la nav (z-index 100) forme un contexte
+        d'empilement, et la barre y passerait au-dessus de toutes les
+        fenêtres modales (z ≥ 50) en cachant leurs boutons du bas. */}
+    <BarreOnglets activePage={activePage} alertCount={alertCount} suggCount={suggVisibles} />
+    </>
   );
 }
 

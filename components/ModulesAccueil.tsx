@@ -470,7 +470,7 @@ export function ModalPersonnaliser({ actifs, onFermer, onEnregistrer }: {
           )}
           <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
             <button onClick={() => setChoix(MODULES_PAR_DEFAUT)} className="pop-btn pop-btn-outline" style={{ fontSize: 12 }}>Par défaut</button>
-            <div style={{ flex: 1 }} />
+            <div style={{ flex: 1, minWidth: 0 }} />
             <button onClick={onFermer} className="pop-btn pop-btn-outline">Annuler</button>
             <button onClick={valider} disabled={enCours} className="pop-btn pop-btn-dark" style={{ opacity: enCours ? 0.5 : 1 }}>
               {enCours ? "Enregistrement…" : "Enregistrer"}
