@@ -22,13 +22,17 @@ export const metadata: Metadata = {
   // Le manifeste (app/manifest.ts) est lié automatiquement par Next.
   // iOS : sans ces balises, « Sur l'écran d'accueil » crée un simple favori
   // qui rouvre Safari. Avec, l'icône lance LudoTool en plein écran.
-  // (Next émet à la fois apple-mobile-web-app-capable et mobile-web-app-capable.)
   appleWebApp: {
     capable: true,
     title: 'LudoTool',
     // « default » : texte de la barre d'état en noir, lisible sur la crème.
     // (« black-translucent » forcerait un texte blanc, illisible ici.)
     statusBarStyle: 'default',
+  },
+  other: {
+    // Next n'émet que « mobile-web-app-capable » : les iOS antérieurs à 16.4
+    // ne lisent pas le manifeste et ont besoin de cette balise Apple.
+    'apple-mobile-web-app-capable': 'yes',
   },
   formatDetection: { telephone: false, email: false, address: false },
   icons: {
