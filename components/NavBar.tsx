@@ -6,10 +6,13 @@ import CompteMenu from "./CompteMenu";
 import { useCompte } from "./AuthProvider";
 import { useTempsReel } from "../lib/temps-reel";
 import { useChat } from "./chat/ChatProvider";
+import { useInstallation } from "./AppInstallee";
 
 type Page = "accueil" | "inventaire" | "atelier" | "agenda" | "reunion" | "store" | "catalogage" | "jv" | "suggestions";
 
-const NAV_ITEMS: { href: string; label: string; page: Page; color: string }[] = [
+type NavItem = { href: string; label: string; page: Page; color: string };
+
+const NAV_ITEMS: NavItem[] = [
   { href: "/",             label: "Accueil",      page: "accueil",     color: "#facc15" },
   { href: "/inventaire",   label: "Inventaire",   page: "inventaire",  color: "#60a5fa" },
   { href: "/atelier",      label: "Atelier",      page: "atelier",     color: "#a8e063" },
@@ -28,7 +31,6 @@ export default function NavBar({ current }: { current?: Page }) {
   const [alertCount, setAlertCount] = useState(0);
   const [suggCount, setSuggCount] = useState(0);
   const [hoveredPage, setHoveredPage] = useState<Page | null>(null);
-  const [menuOuvert, setMenuOuvert] = useState(false);
 
   // Derive active page from prop or pathname
   const activePage: Page = current ?? (
@@ -68,6 +70,7 @@ export default function NavBar({ current }: { current?: Page }) {
 
   return (
     <nav
+      className="ludo-nav"
       style={{
         position: "fixed",
         top: 0,
@@ -76,7 +79,11 @@ export default function NavBar({ current }: { current?: Page }) {
         zIndex: 100,
         background: "var(--cream)",
         borderBottom: "3px solid var(--ink)",
-        padding: "0 var(--page-pad-x)",
+        // En app plein écran, la barre passe sous l'encoche : on la décale
+        // de la zone de sécurité (0 partout ailleurs).
+        paddingTop: "var(--safe-top)",
+        paddingLeft: "max(var(--page-pad-x), env(safe-area-inset-left))",
+        paddingRight: "max(var(--page-pad-x), env(safe-area-inset-right))",
         display: "flex",
         alignItems: "center",
         height: "var(--nav-h)",
@@ -87,6 +94,7 @@ export default function NavBar({ current }: { current?: Page }) {
       {/* Logo stamp */}
       <Link
         href="/"
+        className="desktop-only"
         style={{
           display: "flex",
           alignItems: "center",
@@ -109,6 +117,10 @@ export default function NavBar({ current }: { current?: Page }) {
         </svg>
         <span className="bc" style={{ fontSize: 20, letterSpacing: "0.05em" }}>LUDOTOOL</span>
       </Link>
+
+      {/* Téléphone : logo réduit à son pictogramme, suivi du nom de la page,
+          comme l'en-tête d'une application native. */}
+      <TitreMobile activePage={activePage} />
 
       <div className="desktop-only" style={{ width: 2, height: 26, background: "rgba(0,0,0,0.1)", marginRight: 16, borderRadius: 1, flexShrink: 0 }} />
 
@@ -169,45 +181,15 @@ export default function NavBar({ current }: { current?: Page }) {
         })()}
       </div>
 
-      {/* Sur téléphone les onglets disparaissent : on pousse compte + burger à droite. */}
+      {/* Sur téléphone les onglets passent en bas : on pousse messagerie + compte à droite. */}
       <div className="mobile-only" style={{ flex: 1 }} />
 
       <BoutonChat />
 
       <CompteMenu />
 
-      {/* Burger — visible seulement sur téléphone */}
-      <button
-        className="mobile-only"
-        aria-label={menuOuvert ? "Fermer le menu" : "Ouvrir le menu"}
-        aria-expanded={menuOuvert}
-        onClick={() => setMenuOuvert(o => !o)}
-        style={{
-          marginLeft: 8, flexShrink: 0,
-          width: 40, height: 40, borderRadius: 8,
-          background: menuOuvert ? "var(--ink)" : "rgba(0,0,0,0.04)",
-          color: menuOuvert ? "var(--cream)" : "var(--ink)",
-          border: "2px solid var(--ink)",
-          boxShadow: "2px 2px 0 var(--ink)",
-          cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          padding: 0, position: "relative",
-        }}
-      >
-        <span style={{ display: "flex", flexDirection: "column", gap: 3, width: 18 }}>
-          {[0, 1, 2].map(i => (
-            <span key={i} style={{ height: 2.5, borderRadius: 2, background: "currentColor" }} />
-          ))}
-        </span>
-        {/* La pastille d'alertes doit rester visible même menu fermé. */}
-        {!menuOuvert && alertCount + suggVisibles > 0 && (
-          <span style={{ position: "absolute", top: -7, right: -7, display: "flex" }}>
-            <Pastille n={alertCount + suggVisibles} />
-          </span>
-        )}
-      </button>
-
-      {menuOuvert && <TiroirMobile activePage={activePage} alertCount={alertCount} suggCount={suggVisibles} onFermer={() => setMenuOuvert(false)} />}
+      {/* Téléphone : navigation principale en bas de l'écran, à portée de pouce. */}
+      <BarreOnglets activePage={activePage} alertCount={alertCount} suggCount={suggVisibles} />
 
       {/* Rainbow strip */}
       <div style={{
@@ -262,58 +244,172 @@ function Pastille({ n }: { n: number }) {
   );
 }
 
-/** Panneau de navigation plein écran, sous la barre, sur téléphone. */
-function TiroirMobile({ activePage, alertCount, suggCount, onFermer }: {
-  activePage: Page; alertCount: number; suggCount: number; onFermer: () => void;
-}) {
-  const items = [...NAV_ITEMS, SUGG_ITEM];
+// ─── Téléphone ────────────────────────────────────────────────────────────────
+
+/** Onglets toujours visibles en bas ; le reste est rangé derrière « Plus ». */
+const ONGLETS_BAS: Page[] = ["accueil", "inventaire", "atelier", "agenda"];
+const ITEMS_PLUS: NavItem[] = [
+  ...NAV_ITEMS.filter(i => !ONGLETS_BAS.includes(i.page)),
+  { ...SUGG_ITEM, label: "Suggestions" },
+];
+const LIBELLES_COURTS: Partial<Record<Page, string>> = { jv: "Jeux vidéo", suggestions: "Suggestions" };
+
+/** Pictogrammes au trait, dessinés pour une grille 24 × 24. */
+function Icone({ page, taille = 24 }: { page: Page | "plus"; taille?: number }) {
+  const chemins: Record<Page | "plus", React.ReactNode> = {
+    accueil: <><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9v11h13V9" /><path d="M10 20v-6h4v6" /></>,
+    inventaire: <><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v10.5h14V9" /><path d="M10 13h4" /></>,
+    atelier: <><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5" /><path d="m14.5 6.5 2-2a4 4 0 0 1 3 3l-2 2" /><circle cx="10.5" cy="17.5" r=".6" /></>,
+    agenda: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8 14h2M13 14h3M8 17.5h2" /></>,
+    reunion: <><rect x="3" y="7.5" width="18" height="12.5" rx="2" /><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2" /><path d="M3 13h18" /></>,
+    store: <><path d="M5 8h14l-1.2 12H6.2z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></>,
+    catalogage: <><path d="M4 6v12M7 6v12M10.5 6v12M13 6v12M16.5 6v12M20 6v12" /></>,
+    jv: <><path d="M7 8h10a4 4 0 0 1 4 4.5l-.6 3.5a2.5 2.5 0 0 1-4.3 1.2L14.5 15h-5l-1.6 2.2a2.5 2.5 0 0 1-4.3-1.2L3 12.5A4 4 0 0 1 7 8z" /><path d="M8 11v3M6.5 12.5h3" /><circle cx="15.5" cy="11.5" r=".6" /><circle cx="17" cy="13.5" r=".6" /></>,
+    suggestions: <><path d="M9 17.5h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></>,
+    plus: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></>,
+  };
   return (
-    <div
-      onClick={e => { if (e.target === e.currentTarget) onFermer(); }}
-      style={{
-        position: "fixed", top: "var(--nav-h)", left: 0, right: 0, bottom: 0,
-        background: "rgba(0,0,0,0.45)", zIndex: 90,
-      }}
-    >
-      <div style={{
-        background: "var(--cream)",
-        borderBottom: "3px solid var(--ink)",
-        padding: "12px var(--page-pad-x) calc(14px + env(safe-area-inset-bottom))",
-        display: "flex", flexDirection: "column", gap: 8,
-        maxHeight: "100%", overflowY: "auto",
-        animation: "fadeInUp 0.15s ease-out",
+    <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {chemins[page]}
+    </svg>
+  );
+}
+
+/** En-tête téléphone : pictogramme LudoTool + nom de la page ouverte. */
+function TitreMobile({ activePage }: { activePage: Page }) {
+  const item = [...NAV_ITEMS, SUGG_ITEM].find(i => i.page === activePage);
+  const accueil = activePage === "accueil";
+  return (
+    <Link href="/" className="mobile-only" aria-label="LudoTool — accueil" style={{
+      display: "flex", alignItems: "center", gap: 10, minWidth: 0, textDecoration: "none", color: "var(--ink)",
+    }}>
+      <span style={{
+        width: 34, height: 34, borderRadius: 9, background: "var(--ink)", flexShrink: 0,
+        display: "flex", alignItems: "center", justifyContent: "center",
+        boxShadow: "2px 2px 0 rgba(0,0,0,0.25)",
       }}>
-        {items.map(item => {
-          const isActive = item.page === activePage;
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="1" width="14" height="14" rx="3" fill="#a8e063" />
+          <rect x="4" y="5" width="8" height="2" rx="1" fill="#0d0d0d" />
+          <rect x="4" y="9" width="5" height="2" rx="1" fill="#0d0d0d" />
+        </svg>
+      </span>
+      <span className="bc" style={{
+        fontSize: 22, letterSpacing: "0.03em", textTransform: "uppercase", lineHeight: 1,
+        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+        // Soulignement à la couleur de la page : le même repère que l'onglet actif du bureau.
+        boxShadow: accueil ? "none" : `inset 0 -7px 0 ${item?.color ?? "transparent"}`,
+        padding: "0 2px",
+      }}>
+        {accueil || !item ? "LudoTool" : (LIBELLES_COURTS[item.page] ?? item.label)}
+      </span>
+    </Link>
+  );
+}
+
+function BarreOnglets({ activePage, alertCount, suggCount }: { activePage: Page; alertCount: number; suggCount: number }) {
+  const [plusOuvert, setPlusOuvert] = useState(false);
+  // Chaque page rend sa propre NavBar : changer de page la remonte, et la
+  // feuille repart donc fermée sans effet à écrire.
+
+  const pagePlus = ITEMS_PLUS.find(i => i.page === activePage);
+  const onglets = NAV_ITEMS.filter(i => ONGLETS_BAS.includes(i.page));
+
+  return (
+    <>
+      <div className="ludo-tabbar mobile-only" role="navigation" aria-label="Navigation principale">
+        {onglets.map(item => {
+          const actif = item.page === activePage && !plusOuvert;
           return (
-            <Link key={item.page} href={item.href} onClick={onFermer}
-              style={{
-                background: isActive ? item.color : "var(--white)",
-                color: "var(--ink)",
-                border: "2px solid var(--ink)",
-                borderRadius: 8,
-                padding: "0 14px",
-                minHeight: "var(--tap)",
-                fontWeight: isActive ? 800 : 600,
-                fontSize: 16,
-                boxShadow: isActive ? "3px 3px 0 var(--ink)" : "2px 2px 0 rgba(0,0,0,0.18)",
-                textDecoration: "none",
-                display: "flex", alignItems: "center", gap: 8,
-                fontFamily: "inherit",
-              }}>
-              {/* Pastille de couleur : garde le repère visuel du desktop même
-                  quand l'onglet n'est pas actif. */}
-              <span style={{
-                width: 10, height: 10, borderRadius: 3, flexShrink: 0,
-                background: item.color, border: "1.5px solid var(--ink)",
-                opacity: isActive ? 0 : 1,
-              }} />
-              {item.label}
-              {item.page === "accueil" && alertCount > 0 && <Pastille n={alertCount} />}
-              {item.page === "suggestions" && suggCount > 0 && <Pastille n={suggCount} />}
+            <Link key={item.page} href={item.href} className="ludo-tab" data-actif={actif || undefined}
+              aria-current={actif ? "page" : undefined}
+              style={{ "--tab-couleur": item.color } as React.CSSProperties}
+              onClick={() => setPlusOuvert(false)}>
+              <span className="ludo-tab-icone">
+                <Icone page={item.page} />
+                {item.page === "accueil" && alertCount > 0 && <span className="ludo-tab-pastille"><Pastille n={alertCount} /></span>}
+              </span>
+              <span className="ludo-tab-libelle">{item.label}</span>
             </Link>
           );
         })}
+        <button type="button" className="ludo-tab" data-actif={(pagePlus || plusOuvert) || undefined}
+          aria-expanded={plusOuvert} aria-haspopup="dialog"
+          style={{ "--tab-couleur": plusOuvert ? "var(--yellow)" : (pagePlus?.color ?? "var(--yellow)") } as React.CSSProperties}
+          onClick={() => setPlusOuvert(o => !o)}>
+          <span className="ludo-tab-icone">
+            <Icone page={pagePlus && !plusOuvert ? pagePlus.page : "plus"} />
+            {suggCount > 0 && <span className="ludo-tab-pastille"><Pastille n={suggCount} /></span>}
+          </span>
+          <span className="ludo-tab-libelle">
+            {pagePlus && !plusOuvert ? (LIBELLES_COURTS[pagePlus.page] ?? pagePlus.label) : "Plus"}
+          </span>
+        </button>
+      </div>
+
+      {plusOuvert && <FeuillePlus activePage={activePage} suggCount={suggCount} onFermer={() => setPlusOuvert(false)} />}
+    </>
+  );
+}
+
+/** Feuille qui monte du bas : les autres modules, et l'installation de l'app. */
+function FeuillePlus({ activePage, suggCount, onFermer }: { activePage: Page; suggCount: number; onFermer: () => void }) {
+  const { standalone, peutInstaller, ios, installer } = useInstallation();
+  const [aideIOS, setAideIOS] = useState(false);
+
+  useEffect(() => {
+    const echap = (e: KeyboardEvent) => { if (e.key === "Escape") onFermer(); };
+    window.addEventListener("keydown", echap);
+    return () => window.removeEventListener("keydown", echap);
+  }, [onFermer]);
+
+  return (
+    <div className="ludo-feuille-fond mobile-only" onClick={e => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div className="ludo-feuille" role="dialog" aria-label="Autres modules">
+        <div className="ludo-feuille-poignee" aria-hidden />
+        <div className="ludo-feuille-grille">
+          {ITEMS_PLUS.map(item => {
+            const actif = item.page === activePage;
+            return (
+              <Link key={item.page} href={item.href} onClick={onFermer} className="ludo-tuile"
+                data-actif={actif || undefined} aria-current={actif ? "page" : undefined}
+                style={{ "--tab-couleur": item.color } as React.CSSProperties}>
+                <span className="ludo-tuile-icone"><Icone page={item.page} taille={26} /></span>
+                <span className="ludo-tuile-libelle">{LIBELLES_COURTS[item.page] ?? item.label}</span>
+                {item.page === "suggestions" && suggCount > 0 && (
+                  <span style={{ position: "absolute", top: 6, right: 6, display: "flex" }}><Pastille n={suggCount} /></span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* L'app installée n'a plus de bouton « recharger » : on l'offre ici. */}
+        {standalone && (
+          <button type="button" className="ludo-feuille-action" onClick={() => window.location.reload()}>
+            ↻ Recharger LudoTool
+          </button>
+        )}
+        {!standalone && peutInstaller && (
+          <button type="button" className="ludo-feuille-action ludo-feuille-action-forte" onClick={() => { installer(); }}>
+            📲 Installer l&apos;application
+          </button>
+        )}
+        {!standalone && !peutInstaller && ios && (
+          <>
+            <button type="button" className="ludo-feuille-action ludo-feuille-action-forte" onClick={() => setAideIOS(a => !a)} aria-expanded={aideIOS}>
+              📲 Installer l&apos;application
+            </button>
+            {aideIOS && (
+              <ol className="ludo-aide-ios">
+                <li>Touchez <b>Partager</b> <span aria-hidden>(le carré avec une flèche ↑)</span> dans la barre de Safari.</li>
+                <li>Choisissez <b>Sur l&apos;écran d&apos;accueil</b>.</li>
+                <li>Touchez <b>Ajouter</b> : LudoTool s&apos;ouvrira en plein écran, comme une app.</li>
+              </ol>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

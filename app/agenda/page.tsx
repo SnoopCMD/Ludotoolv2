@@ -2375,7 +2375,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       )}
 
       {swapSession.active && swapSession.step === 1 && (
-        <div style={{ position: "fixed", bottom: isMobile ? 16 : 40, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100vw - 20px)", background: "var(--bleu)", color: "var(--ink)", zIndex: 100, padding: isMobile ? "10px 14px" : "14px 28px", borderRadius: isMobile ? 16 : 50, display: "flex", alignItems: "center", gap: isMobile ? 10 : 24, flexWrap: "wrap", justifyContent: "center", border: "2.5px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)" }}>
+        <div style={{ position: "fixed", bottom: isMobile ? "calc(16px + var(--tabbar-h))" : 40, left: "50%", transform: "translateX(-50%)", maxWidth: "calc(100vw - 20px)", background: "var(--bleu)", color: "var(--ink)", zIndex: 100, padding: isMobile ? "10px 14px" : "14px 28px", borderRadius: isMobile ? 16 : 50, display: "flex", alignItems: "center", gap: isMobile ? 10 : 24, flexWrap: "wrap", justifyContent: "center", border: "2.5px solid var(--ink)", boxShadow: "4px 4px 0 var(--ink)" }}>
           <span className="bc" style={{ fontSize: 15 }}>🔄 Sélectionnez le(s) jour(s) à échanger</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => setSwapSession({ active: false, step: 1, selectedDates: [], m1Id: '', m2Id: '' })} className="pop-btn pop-btn-outline" style={{ fontSize: 13, padding: "6px 14px" }}>Annuler</button>
@@ -2387,7 +2387,7 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:9pt;color:#111;margin:0;pa
       )}
 
       {showSettings && (
-        <div className="pop-card" style={{ position: "fixed", bottom: isMobile ? 12 : 24, right: isMobile ? 12 : 24, left: isMobile ? 12 : undefined, width: isMobile ? "auto" : 260, padding: isMobile ? 16 : 20, zIndex: 50 }}>
+        <div className="pop-card" style={{ position: "fixed", bottom: isMobile ? "calc(12px + var(--tabbar-h))" : 24, right: isMobile ? 12 : 24, left: isMobile ? 12 : undefined, width: isMobile ? "auto" : 260, padding: isMobile ? 16 : 20, zIndex: 50 }}>
           <p className="bc" style={{ fontSize: 13, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.06em" }}>Couleurs du Planning</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
