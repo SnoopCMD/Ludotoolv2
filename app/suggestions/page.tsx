@@ -419,7 +419,7 @@ function ModalSuggestion({ note, onClose, onSaved, onDeleted, onMaj }: {
             <button key={key} onClick={() => { setCouleur(key); if (!editing && !isNew) setEditing(true); }}
               style={{ width: 22, height: 22, borderRadius: '50%', background: c.bg, border: `2.5px solid ${couleur === key ? 'var(--ink)' : c.border}`, cursor: 'pointer', transform: couleur === key ? 'scale(1.3)' : 'scale(1)', transition: 'transform 0.15s ease', boxShadow: couleur === key ? '0 0 0 2px rgba(0,0,0,0.15)' : 'none' }} />
           ))}
-          <div style={{ flex: 1 }} />
+          <div style={{ flex: 1, minWidth: 0 }} />
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'rgba(0,0,0,0.35)', padding: '0 2px', lineHeight: 1 }}>✕</button>
         </div>
 

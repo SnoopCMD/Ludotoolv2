@@ -1205,7 +1205,7 @@ function ModalEvenement({ initial, equipe, evenements, fiches, retour, connecte,
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {ev.id && <button className="pop-btn pop-btn-outline" onClick={supprimer} style={{ color: "#b91c1c" }}>Supprimer</button>}
-        <span style={{ flex: 1 }} />
+        <span style={{ flex: 1, minWidth: 0 }} />
         {ev.id && connecte && (
           <button className="pop-btn pop-btn-outline" onClick={versAgenda} disabled={!ev.date_debut}
             title={ev.date_debut ? "Les responsables y figurent comme participants" : "Il faut une date"}>

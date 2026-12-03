@@ -176,7 +176,7 @@ function PanneauRemplissage({ eti, couleur, maxStars, hex, ml, onChoisir, onMyLu
         {estIncomplete(eti)
           ? <span style={{ fontSize: 12, fontWeight: 800, color: "var(--rouge)" }}>à compléter</span>
           : <span style={{ fontSize: 12, fontWeight: 800, color: "#3f7d0e" }}>✓ étiquette complète</span>}
-        <span style={{ flex: 1 }} />
+        <span style={{ flex: 1, minWidth: 0 }} />
         <button onClick={onMyLudo} disabled={enCours || (!eti.ean && !eti.nom)} style={{ ...choix(false), opacity: enCours ? 0.5 : 1 }}
           title="Relancer la recherche MyLudo">↻ MyLudo</button>
         <button onClick={onFermer} style={{ ...choix(false), background: "var(--ink)", color: "var(--white)" }}>Fermer ▲</button>

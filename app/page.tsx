@@ -1025,7 +1025,7 @@ export default function AccueilPage() {
                     <div style={{ display: "flex", gap: 8 }}>
                       <input type="text" value={scanCode} onChange={e => { setScanCode(e.target.value); setScanError(null); }}
                         onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); rechercherJeuParScan(scanCode); } }}
-                        placeholder="Scannez ou tapez le code…" className="pop-input" style={{ flex: 1 }} />
+                        placeholder="Scannez ou tapez le code…" className="pop-input" style={{ flex: 1, minWidth: 0 }} />
                       <BoutonScan onScan={code => { setScanCode(code); setScanError(null); rechercherJeuParScan(code); }} />
                       <button onClick={() => rechercherJeuParScan(scanCode)} className="pop-btn pop-btn-dark" style={{ padding: "8px 14px" }}>🔍</button>
                     </div>
@@ -1045,7 +1045,7 @@ export default function AccueilPage() {
                   style={{ border: "2.5px solid var(--ink)", borderRadius: 8, padding: "9px 14px", fontFamily: "inherit", fontSize: 14, background: "var(--white)", outline: "none", resize: "vertical", width: "100%", boxSizing: "border-box" }} />
               </div>
               <div style={{ display: "flex", gap: 10 }}>
-                <button onClick={fermerModal} className="pop-btn pop-btn-outline" style={{ flex: 1 }}>Annuler</button>
+                <button onClick={fermerModal} className="pop-btn pop-btn-outline" style={{ flex: 1, minWidth: 0 }}>Annuler</button>
                 <button onClick={creerAlerte} disabled={!form.titre.trim() || isSaving} className="pop-btn pop-btn-dark"
                   style={{ flex: 1, opacity: (!form.titre.trim() || isSaving) ? 0.4 : 1, cursor: (!form.titre.trim() || isSaving) ? "not-allowed" : "pointer" }}>
                   {isSaving ? "Création…" : "Créer l'alerte"}

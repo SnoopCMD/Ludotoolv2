@@ -489,7 +489,7 @@ function PleinEcranCamera({ onCode, onFermer, continu, retour }: PropsCamera) {
               onClick={e => e.stopPropagation()}>
               <span>Netteté</span>
               <span style={{ opacity: 0.7, fontWeight: 500 }}>près</span>
-              <input type="range" style={{ flex: 1 }}
+              <input type="range" style={{ flex: 1, minWidth: 0 }}
                 min={capacites.focusDistance.min} max={capacites.focusDistance.max}
                 step={capacites.focusDistance.step || 0.01}
                 value={nettete ?? capacites.focusDistance.min}
@@ -507,7 +507,7 @@ function PleinEcranCamera({ onCode, onFermer, continu, retour }: PropsCamera) {
             <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, fontWeight: 700 }}
               onClick={e => e.stopPropagation()}>
               <span>Zoom</span>
-              <input type="range" style={{ flex: 1 }}
+              <input type="range" style={{ flex: 1, minWidth: 0 }}
                 min={capacites.zoom.min} max={capacites.zoom.max} step={capacites.zoom.step || 0.1}
                 value={zoom} onChange={e => changerZoom(Number(e.target.value))} />
             </label>

@@ -458,15 +458,15 @@ function ModalCatalogage({ game: initGame, onClose, onSaved, onSelect }: {
               <p style={{ fontSize: 13, color: "rgba(0,0,0,0.35)", fontWeight: 500 }}>Aucun auteur renseigné</p>
             )}
             {auteurs.map((a, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: "var(--cream)", borderRadius: 8, border: "1.5px solid var(--cream2)" }}>
+              <div key={i} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "10px 12px", background: "var(--cream)", borderRadius: 8, border: "1.5px solid var(--cream2)" }}>
                 <select value={a.role} onChange={e => updateAuteur(i, "role", e.target.value)}
                   style={{ fontSize: 12, fontWeight: 700, background: "var(--white)", border: "2px solid var(--cream2)", borderRadius: 6, padding: "6px 8px", outline: "none", flexShrink: 0, fontFamily: "inherit" }}>
                   {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
                 <input type="text" value={a.prenom} onChange={e => updateAuteur(i, "prenom", e.target.value)} placeholder="Prénom"
-                  style={{ flex: 1, fontSize: 13, background: "var(--white)", border: "2px solid var(--cream2)", borderRadius: 6, padding: "6px 10px", outline: "none", fontFamily: "inherit" }} />
+                  style={{ flex: "1 1 110px", minWidth: 0, fontSize: 13, background: "var(--white)", border: "2px solid var(--cream2)", borderRadius: 6, padding: "6px 10px", outline: "none", fontFamily: "inherit" }} />
                 <input type="text" value={a.nom} onChange={e => updateAuteur(i, "nom", e.target.value)} placeholder="NOM"
-                  style={{ flex: 1, fontSize: 13, fontWeight: 700, textTransform: "uppercase", background: "var(--white)", border: "2px solid var(--cream2)", borderRadius: 6, padding: "6px 10px", outline: "none", fontFamily: "inherit" }} />
+                  style={{ flex: "1 1 110px", minWidth: 0, fontSize: 13, fontWeight: 700, textTransform: "uppercase", background: "var(--white)", border: "2px solid var(--cream2)", borderRadius: 6, padding: "6px 10px", outline: "none", fontFamily: "inherit" }} />
                 <button onClick={() => removeAuteur(i)}
                   style={{ width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", border: "none", background: "none", cursor: "pointer", fontSize: 16, color: "rgba(0,0,0,0.4)", flexShrink: 0 }}>✕</button>
               </div>

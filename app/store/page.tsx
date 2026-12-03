@@ -203,7 +203,7 @@ function ModalPanier({
               onChange={e => setNotes(e.target.value)} className="pop-input" rows={3}
               style={{ width: "100%", resize: "vertical", fontFamily: "inherit" }} /></div>
           <div style={{ display: "flex", gap: 10 }}>
-            <button onClick={onClose} className="pop-btn pop-btn-outline" style={{ flex: 1 }}>Annuler</button>
+            <button onClick={onClose} className="pop-btn pop-btn-outline" style={{ flex: 1, minWidth: 0 }}>Annuler</button>
             <button onClick={save} disabled={!nom.trim() || saving}
               className="pop-btn pop-btn-dark" style={{ flex: 1, opacity: (!nom.trim() || saving) ? 0.4 : 1 }}>
               {saving ? "Enregistrement…" : isEdit ? "Sauvegarder" : "Créer"}
@@ -294,7 +294,7 @@ function ModalEnvoiCommun({
               onChange={e => setProfil(e.target.value)} className="pop-input" style={{ width: "100%" }} />
           </div>
           <div style={{ display: "flex", gap: 10 }}>
-            <button onClick={onClose} className="pop-btn pop-btn-outline" style={{ flex: 1 }}>Annuler</button>
+            <button onClick={onClose} className="pop-btn pop-btn-outline" style={{ flex: 1, minWidth: 0 }}>Annuler</button>
             <button onClick={send} disabled={sending} className="pop-btn pop-btn-dark" style={{ flex: 1, opacity: sending ? 0.4 : 1 }}>
               {sending ? "Envoi…" : "Envoyer"}
             </button>

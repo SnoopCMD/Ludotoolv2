@@ -2645,9 +2645,11 @@ export default function InventairePage() {
                   )}
                 </div>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              {/* Téléphone : la rangée prend toute la largeur ; les exemplaires
+                  défilent et la croix reste toujours visible au bout. */}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, width: isMobile ? "100%" : undefined, minWidth: 0 }}>
                 {!isEditingFiche && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, overflowX: "auto", maxWidth: isMobile ? "100%" : 340 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, overflowX: "auto", maxWidth: isMobile ? "100%" : 340, flex: isMobile ? 1 : undefined, minWidth: 0 }}>
                     {ficheJeu.copies.map((copy, index) => (
                       <button key={copy.id} onClick={() => changerExemplaire(index)}
                         style={{ padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 800, border: "1.5px solid var(--ink)", cursor: "pointer", whiteSpace: "nowrap", background: index === ficheJeu.activeCopyIndex ? "var(--ink)" : "rgba(255,255,255,0.8)", color: index === ficheJeu.activeCopyIndex ? "var(--white)" : "var(--ink)" }}>
@@ -2901,12 +2903,12 @@ export default function InventairePage() {
 
                   {activeCopy?.etape_nouveaute && (
                     <div style={{ display: "flex", gap: 12, background: "#f4fce3", border: "1.5px solid var(--vert)", borderRadius: 8, padding: "10px 14px", marginBottom: 12 }}>
-                      <div style={{ flex: 1 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: "rgba(0,0,0,0.4)", textTransform: "uppercase", display: "block", marginBottom: 3 }}>Entrée nouveauté</span>
                         <span style={{ fontWeight: 800, fontSize: 13 }}>{activeCopy.date_entree ? new Date(activeCopy.date_entree).toLocaleDateString('fr-FR') : "Non définie"}</span>
                       </div>
                       <div style={{ width: 1, background: "var(--vert)", opacity: 0.5 }}></div>
-                      <div style={{ flex: 1 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: "rgba(0,0,0,0.4)", textTransform: "uppercase", display: "block", marginBottom: 3 }}>Sortie prévue</span>
                         <span style={{ fontWeight: 800, fontSize: 13, color: "var(--rouge)" }}>{activeCopy.date_sortie ? new Date(activeCopy.date_sortie).toLocaleDateString('fr-FR') : "Non définie"}</span>
                       </div>
