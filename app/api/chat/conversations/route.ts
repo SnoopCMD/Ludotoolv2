@@ -2,11 +2,8 @@ import { NextResponse } from 'next/server';
 import { getDB } from '../../../../lib/db';
 import { compteCourant } from '../../../../lib/auth';
 import { diffuser, idConversationPrivee } from '../../../../lib/chat-serveur';
-import { libellePiece, pieceValide, type CompteChat, type ReponseConversations, type ResumeConversation } from '../../../../lib/chat';
+import { libellePiece, lirePiece, type CompteChat, type ReponseConversations, type ResumeConversation } from '../../../../lib/chat';
 
-const lirePieceBrute = (brut: unknown) => {
-  try { return typeof brut === 'string' ? pieceValide(JSON.parse(brut)) : null; } catch { return null; }
-};
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +67,7 @@ export async function GET() {
         non_lus: Number(r.non_lus ?? 0),
         dernier: r.d_cree_le ? {
           auteur_id: String(r.d_auteur),
-          contenu: supprime ? '' : (String(r.d_contenu ?? '') || libellePiece(lirePieceBrute(r.d_piece))).slice(0, 140),
+          contenu: supprime ? '' : (String(r.d_contenu ?? '') || libellePiece(lirePiece(r.d_piece))).slice(0, 140),
           cree_le: String(r.d_cree_le),
           supprime,
         } : null,

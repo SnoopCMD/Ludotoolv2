@@ -198,7 +198,15 @@ export type MediaGif = { url: string; mp4: string | null; largeur: number; haute
 
 export type PieceGif = MediaGif & { type: "gif"; id: string; titre: string };
 /** Ce qu'un message peut porter en plus (ou à la place) du texte. */
-export type PieceChat = PieceGif | PieceSticker;
+export type PieceChat = PieceGif | PieceSticker | PieceNoteMaj;
+
+/**
+ * Note de mise à jour annoncée dans la discussion générale (`lib/notesMaj.ts`).
+ * Jamais envoyée par un poste : seule la route `/api/notes-maj` la crée. Le
+ * titre est recopié pour qu'un poste à l'ancienne version, qui ne connaît pas
+ * encore la note, affiche au moins cela.
+ */
+export type PieceNoteMaj = { type: "note_maj"; id: string; titre: string };
 
 /** Un résultat de recherche (`GET /api/chat/gifs`). */
 export type ResultatGif = MediaGif & { id: string; titre: string };
@@ -218,7 +226,7 @@ export function mediaGifValide(g: unknown): MediaGif | null {
 }
 
 /** Pièce jointe envoyée par un client → version propre, ou null si invalide. */
-export function pieceValide(p: unknown): PieceChat | null {
+export function pieceValide(p: unknown): PieceGif | PieceSticker | null {
   if ((p as { type?: unknown } | null)?.type === "sticker") {
     const media = mediaStickerValide(p);
     return media ? { type: "sticker", ...media } : null;
@@ -230,14 +238,22 @@ export function pieceValide(p: unknown): PieceChat | null {
   return { type: "gif", id: o.id, titre: typeof o.titre === "string" ? o.titre.slice(0, 120) : "", ...media };
 }
 
-function lirePiece(brut: unknown): PieceChat | null {
+/** Pièce telle que stockée en base (JSON) → pièce, ou null. */
+export function lirePiece(brut: unknown): PieceChat | null {
   if (typeof brut !== "string" || !brut) return null;
-  try { return pieceValide(JSON.parse(brut)); } catch { return null; }
+  try {
+    const p = JSON.parse(brut);
+    if (p?.type === "note_maj") {
+      return typeof p.id === "string" ? { type: "note_maj", id: p.id, titre: typeof p.titre === "string" ? p.titre : "" } : null;
+    }
+    return pieceValide(p);
+  } catch { return null; }
 }
 
 /** Texte de remplacement d'une pièce (aperçus, notifications). */
 export function libellePiece(p: PieceChat | null): string {
-  return p?.type === "gif" ? "🎞️ GIF" : p?.type === "sticker" ? "🖼️ Sticker" : "";
+  return p?.type === "gif" ? "🎞️ GIF" : p?.type === "sticker" ? "🖼️ Sticker"
+    : p?.type === "note_maj" ? `✨ Quoi de neuf : ${p.titre}` : "";
 }
 
 // ── Pièces jointes : stickers ─────────────────────────────────────────────
@@ -269,7 +285,7 @@ export function mediaStickerValide(s: unknown): MediaSticker | null {
 // ── Favoris ───────────────────────────────────────────────────────────────
 
 /** Un GIF ou un sticker mis de côté par le compte : la pièce telle qu'on l'enverrait. */
-export type FavoriChat = PieceChat;
+export type FavoriChat = PieceGif | PieceSticker;
 export const FAVORIS_MAX = 200;
 
 /** Clé d'un favori : type + identifiant (celui de GIPHY ou du sticker). */

@@ -8,7 +8,7 @@ import { useTempsReel } from "../lib/temps-reel";
 import { useChat } from "./chat/ChatProvider";
 import { useInstallation } from "./AppInstallee";
 
-type Page = "accueil" | "inventaire" | "atelier" | "agenda" | "reunion" | "store" | "catalogage" | "jv" | "suggestions";
+type Page = "accueil" | "inventaire" | "atelier" | "agenda" | "reunion" | "store" | "catalogage" | "jv" | "suggestions" | "quoi-de-neuf";
 
 type NavItem = { href: string; label: string; page: Page; color: string };
 
@@ -24,6 +24,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const SUGG_ITEM = { href: "/suggestions", label: "💡 Suggestions", page: "suggestions" as Page, color: "#a78bfa" };
+const QDN_ITEM: NavItem = { href: "/quoi-de-neuf", label: "Quoi de neuf", page: "quoi-de-neuf", color: "#facc15" };
 
 export default function NavBar({ current }: { current?: Page }) {
   const pathname = usePathname();
@@ -256,12 +257,14 @@ const ONGLETS_BAS: Page[] = ["accueil", "inventaire", "atelier", "agenda"];
 const ITEMS_PLUS: NavItem[] = [
   ...NAV_ITEMS.filter(i => !ONGLETS_BAS.includes(i.page)),
   { ...SUGG_ITEM, label: "Suggestions" },
+  QDN_ITEM,
 ];
 const LIBELLES_COURTS: Partial<Record<Page, string>> = { jv: "Jeux vidéo", suggestions: "Suggestions" };
 
 /** Pictogrammes au trait, dessinés pour une grille 24 × 24. */
 function Icone({ page, taille = 24 }: { page: Page | "plus"; taille?: number }) {
   const chemins: Record<Page | "plus", React.ReactNode> = {
+    "quoi-de-neuf": <><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1-5.1-1.9 5.1-1.9z" /><path d="M18.5 15.5v4M16.5 17.5h4" /></>,
     accueil: <><path d="M3.5 10.5 12 3.5l8.5 7" /><path d="M5.5 9v11h13V9" /><path d="M10 20v-6h4v6" /></>,
     inventaire: <><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v10.5h14V9" /><path d="M10 13h4" /></>,
     atelier: <><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5" /><path d="m14.5 6.5 2-2a4 4 0 0 1 3 3l-2 2" /><circle cx="10.5" cy="17.5" r=".6" /></>,

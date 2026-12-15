@@ -17,6 +17,7 @@ toutes les données.
 - [Base de données](#base-de-données)
 - [Les comptes](#les-comptes)
 - [La messagerie](#la-messagerie)
+- [Quoi de neuf : les notes de mise à jour](#quoi-de-neuf--les-notes-de-mise-à-jour)
 - [Les paniers communs : votes et vérification](#les-paniers-communs--votes-et-vérification)
 - [Sources externes](#sources-externes)
 - [Déploiement](#déploiement)
@@ -76,6 +77,7 @@ En production, ce sont des secrets Cloudflare (`wrangler secret put …`).
 | `/catalogage` | Attribution des codes Syracuse |
 | `/jv` | Jeux vidéo : catalogue, sélections par console, rotations, réservations de postes, stats, notes |
 | `/suggestions` | Boîte à idées interne — auteur affiché si posté connecté, pastille des nouvelles suggestions pour Timothé seul (`lib/suggestions.ts`), réponses des comptes connectés avec notification de l'auteur |
+| `/quoi-de-neuf` | Nouveautés de l'application annoncées à l'équipe ; file de validation pour Timothé seul (voir *Quoi de neuf*) |
 | `/connexion` | Connexion à son compte (facultative, voir *Les comptes*) |
 | `/contenu`, `/etiquettes` | Génération des fiches de contenu et des étiquettes (PDF) |
 | `/pieces`, `/reparations` | Pièces manquantes ou retrouvées, réparations |
@@ -175,6 +177,7 @@ jeu, servi par `/api/regles/[ean]` ; `catalogue.pdf_url` pointe vers cette route
 | `pieces_manquantes`, `pieces_trouvees`, `reparations` | Suivi du matériel |
 | `pieces_detachees` | Stock de pièces de rechange, rangées par jeu |
 | `chat_conversations`, `chat_membres`, `chat_messages`, `chat_reactions`, `chat_stickers`, `chat_favoris`, `chat_lectures` | Messagerie : conversations (générale, privées) et leurs membres, messages (et leur GIF ou sticker joint), réactions, bibliothèque de stickers, favoris par compte, dernier message lu par compte |
+| `notes_maj` | Sort des notes « Quoi de neuf » (publiée, écartée) ; leur contenu est dans `lib/notesMaj.ts` |
 | `alertes`, `suggestions`, `selections` | Alertes, boîte à idées, sélections thématiques |
 | `utilisateurs`, `utilisateur_sessions` | Comptes (un par membre de `equipe`) et sessions ouvertes |
 | `utilisateur_preferences` | Modules choisis sur le tableau de bord, par compte |
@@ -581,6 +584,28 @@ Pour qu'un mois tienne sur une page, la hauteur des semaines suit leur jour le
 plus chargé (une semaine débordant sur le mois voisin rétrécit), puis un petit
 script réduit la police de chaque case qui déborde encore, mesurée à la largeur
 réelle de la feuille.
+
+## Quoi de neuf : les notes de mise à jour
+
+Les nouveautés de l'application sont présentées à l'équipe par des cartes
+illustrées (genre, module, titre, 2 à 4 points, image, bouton vers la page).
+
+- **Le contenu vit dans le code** : `lib/notesMaj.ts` (`NOTES_MAJ`, la plus
+  récente en tête), illustrations dans `public/quoi-de-neuf/`. Une note s'écrit
+  dans le même commit que la fonctionnalité qu'elle présente ; son `id` est
+  stable (clé en base et dans le message du chat).
+- **Rien n'est publié automatiquement.** Une note sans ligne dans `notes_maj`
+  (migration 0037) est *en attente* : seul le compte éditeur
+  (`IDENTIFIANT_EDITEUR_NOTES`, Timothé) la voit, dans `/quoi-de-neuf`, avec
+  une pastille sur son bouton de compte. Il la **publie** (avec un mot
+  d'accompagnement facultatif) ou l'**écarte** (elle peut être remise en attente).
+- **Publier** (`POST /api/notes-maj/<id>`) poste un message dans la discussion
+  générale, au nom de l'éditeur, portant une pièce `note_maj` : le chat
+  l'affiche en carte (`components/CarteNoteMaj.tsx`). Cette pièce n'est jamais
+  acceptée depuis un poste (`pieceValide` ne la connaît pas) : seule cette route
+  la crée. Le titre y est recopié pour les postes pas encore à jour.
+- **L'historique** (`/quoi-de-neuf`, lien « ✨ Quoi de neuf » du menu du compte
+  et du menu « Plus » sur téléphone) montre les notes publiées, à tout le monde.
 
 ## Les paniers communs : votes et vérification
 

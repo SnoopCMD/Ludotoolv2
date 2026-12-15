@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCompte } from "./AuthProvider";
 import { COULEURS_PROFIL, couleurParDefaut } from "../lib/couleurProfil";
+import { EVENEMENT_NOTES, NOTES_MAJ, estEditeurNotes, type EtatNote } from "../lib/notesMaj";
 
 /** Bouton de compte de la barre de navigation : connexion, ou menu du profil. */
 export default function CompteMenu() {
@@ -15,6 +16,21 @@ export default function CompteMenu() {
   };
   const [showMdp, setShowMdp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  // L'éditeur des notes voit combien de nouveautés attendent sa validation.
+  const editeur = estEditeurNotes(compte);
+  const [attente, setAttente] = useState(0);
+  const notesEnAttente = editeur ? attente : 0;
+  useEffect(() => {
+    if (!editeur) return;
+    const compter = () => fetch("/api/notes-maj", { cache: "no-store" })
+      .then(r => r.ok ? r.json() as Promise<{ etats: EtatNote[] }> : Promise.reject())
+      .then(d => { const vues = new Set(d.etats.map(e => e.note_id)); setAttente(NOTES_MAJ.filter(n => !vues.has(n.id)).length); })
+      .catch(() => setAttente(0));
+    compter();
+    window.addEventListener(EVENEMENT_NOTES, compter);
+    return () => window.removeEventListener(EVENEMENT_NOTES, compter);
+  }, [editeur]);
 
   useEffect(() => {
     if (!ouvert) return;
@@ -60,6 +76,12 @@ export default function CompteMenu() {
         {/* Sur téléphone la place est comptée : l'initiale suffit à identifier
             le compte, le nom complet reste dans le menu déroulant. */}
         <span className="desktop-only">{compte.nom}</span>
+        {notesEnAttente > 0 && (
+          <span title={`${notesEnAttente} nouveauté${notesEnAttente > 1 ? "s" : ""} à valider`} style={{
+            minWidth: 18, height: 18, borderRadius: 9, background: "var(--yellow)", color: "var(--ink)", fontSize: 11, fontWeight: 900,
+            display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "1.5px solid var(--cream)",
+          }}>{notesEnAttente}</span>
+        )}
       </button>
 
       {ouvert && (
@@ -105,6 +127,11 @@ export default function CompteMenu() {
             </div>
             {erreurCouleur && <div style={{ fontSize: 11, fontWeight: 700, color: "#b91c1c", marginTop: 4 }}>{erreurCouleur}</div>}
           </div>
+          <Link href="/quoi-de-neuf" onClick={() => setOuvert(false)}
+            className="pop-btn pop-btn-outline" style={{ justifyContent: "flex-start", fontSize: 12, padding: "7px 10px", textDecoration: "none", gap: 6 }}>
+            ✨ Quoi de neuf
+            {notesEnAttente > 0 && <span style={{ marginLeft: "auto", background: "var(--yellow)", border: "1.5px solid var(--ink)", borderRadius: 999, padding: "0 6px", fontSize: 11, fontWeight: 900 }}>{notesEnAttente} à valider</span>}
+          </Link>
           <button onClick={() => { setShowMdp(true); setOuvert(false); }}
             className="pop-btn pop-btn-outline" style={{ justifyContent: "flex-start", fontSize: 12, padding: "7px 10px" }}>
             Changer mon mot de passe

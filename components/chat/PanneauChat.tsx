@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useCompte } from "../AuthProvider";
 import { useChat } from "./ChatProvider";
 import { useConversation, type MessageAffiche } from "./useConversation";
-import { CONVERSATION_GENERALE, LONGUEUR_MAX_MESSAGE, REACTIONS_RAPIDES, REACTIONS_TOUTES, type ResultatGif, type ResumeConversation, type MediaSticker, type PieceChat, urlSticker } from "../../lib/chat";
+import { CONVERSATION_GENERALE, LONGUEUR_MAX_MESSAGE, REACTIONS_RAPIDES, REACTIONS_TOUTES, type ResultatGif, type ResumeConversation, type MediaSticker, type FavoriChat, urlSticker } from "../../lib/chat";
 import { useDirect } from "../../lib/chat-canal";
 import { changerMuet, lancerVolante, useVolantesMuettes } from "./CoucheVolantes";
 import ChoixGif from "./ChoixGif";
 import ChoixSticker from "./ChoixSticker";
 import { basculerFavori, useFavoris } from "./favoris";
 import MediaGifVue from "./MediaGif";
+import CarteNoteMaj from "../CarteNoteMaj";
+import { noteMaj } from "../../lib/notesMaj";
 import { couleurParDefaut } from "../../lib/couleurProfil";
 import { useCouleurProfil } from "../../lib/useCouleurProfil";
 
@@ -455,6 +457,9 @@ function Bulle({ m, moi, moiId, prive, suite, couleur, menu, onMenu, onReagir, o
   const gif = !m.supprime && m.piece?.type === "gif" ? m.piece : null;
   // Un sticker s'affiche seul, sans bulle autour.
   const sticker = !m.supprime && m.piece?.type === "sticker" ? m.piece : null;
+  // Une note « Quoi de neuf » s'affiche en carte, sans bulle non plus.
+  const annonce = !m.supprime && m.piece?.type === "note_maj" ? m.piece : null;
+  const note = annonce ? noteMaj(annonce.id) : undefined;
 
   const ouvrir = () => {
     if (!interactif) return;
@@ -503,14 +508,17 @@ function Bulle({ m, moi, moiId, prive, suite, couleur, menu, onMenu, onReagir, o
               whiteSpace: "pre-wrap", overflowWrap: "anywhere",
               overflow: gif ? "hidden" : undefined, maxWidth: "100%",
               ...(gif ? { background: "var(--cream2)", borderBottomRightRadius: 10, borderBottomLeftRadius: 10 } : {}),
-              ...(sticker ? { background: "transparent", border: "none", boxShadow: "none", padding: 0 } : {}),
+              ...(sticker || note ? { background: "transparent", border: "none", boxShadow: "none", padding: 0 } : {}),
+              ...(note ? { width: 300, maxWidth: "100%" } : {}),
               opacity: m.etat === "envoi" ? 0.55 : 1,
               fontStyle: m.supprime ? "italic" : "normal",
               color: m.supprime ? "rgba(0,0,0,0.45)" : "var(--ink)",
               cursor: interactif ? "pointer" : "default",
               transition: "box-shadow 0.1s, transform 0.1s",
             }}>
-            {m.supprime ? "Message supprimé" : sticker ? (
+            {m.supprime ? "Message supprimé" : note ? <CarteNoteMaj note={note} compact /> : annonce ? (
+              <span>✨ <b>Quoi de neuf :</b> {annonce.titre} — <Link href="/quoi-de-neuf" onClick={e => e.stopPropagation()}>voir</Link></span>
+            ) : sticker ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={urlSticker(sticker.id)} alt="Sticker" className="chat-sticker"
                 style={{ width: Math.min(140, sticker.largeur), maxWidth: "100%", height: "auto", aspectRatio: `${sticker.largeur} / ${sticker.hauteur}`, display: "block" }} />
@@ -524,7 +532,7 @@ function Bulle({ m, moi, moiId, prive, suite, couleur, menu, onMenu, onReagir, o
             <button onClick={ouvrir} aria-label="Ajouter une réaction" title="Réagir" style={petitBouton("transparent", "var(--ink)")}>☺︎+</button>
           )}
           {menu && (
-            <BarreReactions moi={moi} cote={moi ? "droite" : "gauche"} place={place} piece={m.piece}
+            <BarreReactions moi={moi} cote={moi ? "droite" : "gauche"} place={place} piece={m.piece?.type === "note_maj" ? null : m.piece}
               dejaMises={m.reactions.filter(r => r.comptes.some(c => c.id === moiId)).map(r => r.emoji)}
               onChoisir={e => { onReagir(e); onMenu(false); }}
               onSupprimer={moi ? () => { onMenu(false); onSupprimer(); } : undefined}
@@ -672,7 +680,7 @@ const HAUTEUR_GRILLE = 230;
 function BarreReactions({ moi, cote, place, piece, dejaMises, onChoisir, onSupprimer, onFermer }: {
   moi: boolean; cote: "gauche" | "droite"; place: { dessus: number; dessous: number };
   /** GIF ou sticker du message : on peut le mettre en favori d'ici. */
-  piece: PieceChat | null;
+  piece: FavoriChat | null;
   dejaMises: string[]; onChoisir: (emoji: string) => void; onSupprimer?: () => void; onFermer: () => void;
 }) {
   const [grille, setGrille] = useState(false);
