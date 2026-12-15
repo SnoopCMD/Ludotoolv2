@@ -40,8 +40,8 @@ export const SEANCES: Table = {
 
 export const RETOURS: Table = {
   nom: 'reunion_retours',
-  colonnes: ['frequentation', 'note', 'a_refaire', 'positif', 'ameliorer', 'idees'],
-  json: [],
+  colonnes: ['frequentation', 'nb_animateurs', 'jeux', 'note', 'a_refaire', 'positif', 'ameliorer', 'idees'],
+  json: ['jeux'],
 };
 
 /** Les tableaux JSON sortent de la base en texte : on les rend au client parsés. */

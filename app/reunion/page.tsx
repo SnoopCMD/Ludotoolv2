@@ -66,6 +66,8 @@ type Retour = {
   id: string;
   evenement_id: string;
   frequentation: number | null;
+  nb_animateurs: number | null;
+  jeux: string[];
   note: number | null;
   a_refaire: "oui" | "a_voir" | "non" | null;
   positif: string | null;
@@ -1218,11 +1220,11 @@ function ModalEvenement({ initial, equipe, evenements, fiches, retour, connecte,
       </div>
 
       {ev.id && ev.statut !== "annule" && evPasse(ev as EvPrep) && (
-        <Section titre="📝 Retour sur l'événement" droite={(retour || connecte) &&
+        <Section titre="📝 Bilan de l'événement" droite={(retour || connecte) &&
           <button className="pop-btn pop-btn-outline" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => onOuvrirRetour(ev as EvPrep)}>
-            {retour ? "✏️ Modifier" : "+ Faire le retour"}
+            {retour ? "✏️ Modifier" : "+ Faire le bilan"}
           </button>}>
-          {retour ? <ResumeRetour r={retour} equipe={equipe} complet /> : <Vide>Pas encore de retour. Ce qui a marché, ce qu’on change la prochaine fois ?</Vide>}
+          {retour ? <ResumeRetour r={retour} equipe={equipe} complet /> : <Vide>Pas encore de bilan. Participants, jeux joués, points positifs, pistes d’amélioration ?</Vide>}
         </Section>
       )}
 
@@ -1270,19 +1272,28 @@ function Etoiles({ valeur, onChange, taille = 22 }: { valeur: number | null; onC
 /** Le retour en lecture : condensé sur les cartes, complet dans la fiche de l'événement. */
 function ResumeRetour({ r, equipe, complet }: { r: Retour; equipe: Membre[]; complet?: boolean }) {
   const refaire = A_REFAIRE.find(a => a.v === r.a_refaire);
+  const jeux = r.jeux ?? [];
   const rubriques = [
-    { titre: "👍 Ce qui a marché", texte: r.positif },
-    { titre: "🔧 À améliorer", texte: r.ameliorer },
+    { titre: "👍 Points positifs", texte: r.positif },
+    { titre: "🔧 Pistes d'amélioration", texte: r.ameliorer },
     { titre: "💡 Pour la prochaine fois", texte: r.idees },
   ].filter(x => x.texte?.trim());
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {r.note && <Etoiles valeur={r.note} taille={16} />}
-        {r.frequentation != null && <Pastille texte={`👥 ${r.frequentation} personne${r.frequentation > 1 ? "s" : ""}`} fond="var(--white)" />}
+        {r.frequentation != null && <Pastille texte={`👥 ${r.frequentation} participant${r.frequentation > 1 ? "s" : ""}`} fond="var(--white)" />}
+        {r.nb_animateurs != null && <Pastille texte={`🧑‍🏫 ${r.nb_animateurs} animateur${r.nb_animateurs > 1 ? "s" : ""}`} fond="var(--white)" />}
+        {!complet && jeux.length > 0 && <Pastille texte={`🎲 ${jeux.length} jeu${jeux.length > 1 ? "x" : ""}`} fond="var(--white)" titre={jeux.join(", ")} />}
         {refaire && <Pastille texte={refaire.label} fond={refaire.couleur} />}
         {complet && <Auteur id={r.cree_par} equipe={equipe} />}
       </div>
+      {complet && jeux.length > 0 && (
+        <div>
+          <div style={etiquette}>🎲 Jeux joués</div>
+          <div style={{ fontSize: 14, lineHeight: 1.5 }}>{jeux.join(" · ")}</div>
+        </div>
+      )}
       {complet
         ? rubriques.map(x => (
             <div key={x.titre}>
@@ -1300,13 +1311,81 @@ function ResumeRetour({ r, equipe, complet }: { r: Retour; equipe: Membre[]; com
 }
 
 /** L'événement visé par un retour : un événement du Bureau, ou de l'agenda seul (importé à l'enregistrement). */
-type CibleRetour = { titre: string; type: string; date: string | null; date_fin?: string | null; evenement_id?: string; agenda_id?: string };
+type CibleRetour = { titre: string; type: string; date: string | null; date_fin?: string | null; evenement_id?: string; agenda_id?: string; animateurs?: number };
+
+/** Les noms du catalogue, chargés une fois pour proposer les jeux joués. */
+let nomsCatalogue: Promise<string[]> | null = null;
+function chargerNomsCatalogue() {
+  nomsCatalogue ??= fetch("/api/catalogue?fields=nom")
+    .then(r => r.json() as Promise<{ nom?: string }[]>)
+    .then(l => Array.isArray(l) ? [...new Set(l.map(j => j.nom?.trim()).filter((n): n is string => !!n))] : [])
+    .catch(() => { nomsCatalogue = null; return []; });
+  return nomsCatalogue;
+}
+
+/** Liste de jeux : on tape un nom (proposé depuis le catalogue), Entrée l'ajoute. */
+function SaisieJeux({ jeux, onChange }: { jeux: string[]; onChange: (j: string[]) => void }) {
+  const [saisie, setSaisie] = useState("");
+  const [noms, setNoms] = useState<string[]>([]);
+  useEffect(() => { chargerNomsCatalogue().then(setNoms); }, []);
+  const propositions = useMemo(() => {
+    const q = normaliser(saisie.trim());
+    if (q.length < 2) return [];
+    const deja = new Set(jeux.map(j => normaliser(j)));
+    return noms.filter(n => !deja.has(normaliser(n)) && normaliser(n).includes(q)).slice(0, 8);
+  }, [saisie, noms, jeux]);
+  const ajouter = (n: string) => {
+    const t = n.trim();
+    if (t && !jeux.some(j => normaliser(j) === normaliser(t))) onChange([...jeux, t]);
+    setSaisie("");
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {jeux.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {jeux.map(j => (
+            <span key={j} style={{
+              display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 700,
+              padding: "3px 4px 3px 10px", borderRadius: 999, border: "2px solid var(--ink)", background: "var(--cream)",
+            }}>
+              🎲 {j}
+              <button type="button" onClick={() => onChange(jeux.filter(x => x !== j))} aria-label={`Retirer ${j}`}
+                style={{ border: "none", background: "none", cursor: "pointer", fontSize: 14, lineHeight: 1, padding: "0 4px", fontFamily: "inherit" }}>×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div style={{ position: "relative" }}>
+        <input value={saisie} onChange={e => setSaisie(e.target.value)} style={inp}
+          placeholder="Nom du jeu, puis Entrée"
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); ajouter(propositions.length && !noms.some(n => normaliser(n) === normaliser(saisie.trim())) ? propositions[0] : saisie); } }}
+          onBlur={() => { if (saisie.trim()) ajouter(saisie); }} />
+        {propositions.length > 0 && (
+          <div style={{
+            position: "absolute", top: "100%", left: 0, right: 0, zIndex: 5, marginTop: 2, background: "var(--white)",
+            border: "2px solid var(--ink)", borderRadius: 8, boxShadow: "3px 3px 0 var(--ink)", overflow: "hidden",
+          }}>
+            {propositions.map(n => (
+              <button key={n} type="button" onMouseDown={e => { e.preventDefault(); ajouter(n); }} style={{
+                display: "block", width: "100%", textAlign: "left", padding: "6px 10px", fontSize: 14, fontFamily: "inherit",
+                border: "none", borderBottom: "1px solid var(--cream2)", background: "none", cursor: "pointer",
+              }}>{n}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const entier = (v: string) => v === "" ? null : Math.max(0, parseInt(v, 10) || 0);
 
 function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprime }: {
   cible: CibleRetour; initial?: Retour; equipe: Membre[];
   onFermer: () => void; onEnregistre: (r: Retour, ev?: EvPrep) => void; onSupprime: (id: string) => void;
 }) {
-  const [r, setR] = useState<Partial<Retour>>(initial ?? {});
+  // Nouveau bilan : le nombre d'animateurs part des responsables prévus.
+  const [r, setR] = useState<Partial<Retour>>(initial ?? { nb_animateurs: cible.animateurs ?? null });
   const [envoi, setEnvoi] = useState(false);
   const maj = (c: Partial<Retour>) => setR(p => ({ ...p, ...c }));
   const t = typeEv(cible.type);
@@ -1315,7 +1394,8 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
     if (envoi) return;
     setEnvoi(true);
     const corps = {
-      frequentation: r.frequentation ?? null, note: r.note ?? null, a_refaire: r.a_refaire ?? null,
+      frequentation: r.frequentation ?? null, nb_animateurs: r.nb_animateurs ?? null, jeux: r.jeux ?? [],
+      note: r.note ?? null, a_refaire: r.a_refaire ?? null,
       positif: r.positif ?? "", ameliorer: r.ameliorer ?? "", idees: r.idees ?? "",
     };
     if (initial) {
@@ -1330,12 +1410,12 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
   };
 
   const supprimer = async () => {
-    if (!initial || !confirm("Supprimer ce retour ?")) return;
+    if (!initial || !confirm("Supprimer ce bilan ?")) return;
     if (await envoyer(`/api/reunion/retours/${initial.id}`, "DELETE")) onSupprime(initial.id);
   };
 
   return (
-    <Modal titre={`📝 Retour · ${cible.titre}`} onFermer={onFermer} large>
+    <Modal titre={`📝 Bilan · ${cible.titre}`} onFermer={onFermer} large>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 14 }}>
         <Pastille texte={`${t.icone} ${cible.type}`} fond={t.couleur} />
         {cible.date && <span style={{ fontWeight: 600 }}>
@@ -1350,14 +1430,23 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
       )}
       <div className="pop-grid-2" style={{ gap: 12 }}>
         <div>
-          <label style={etiquette}>Ressenti global</label>
-          <Etoiles valeur={r.note ?? null} onChange={v => maj({ note: v })} taille={28} />
+          <label style={etiquette}>👥 Nombre de participants</label>
+          <input type="number" min={0} inputMode="numeric" value={r.frequentation ?? ""} style={inp}
+            onChange={e => maj({ frequentation: entier(e.target.value) })} />
         </div>
         <div>
-          <label style={etiquette}>Fréquentation (personnes accueillies)</label>
-          <input type="number" min={0} inputMode="numeric" value={r.frequentation ?? ""} style={inp}
-            onChange={e => maj({ frequentation: e.target.value === "" ? null : Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+          <label style={etiquette}>🧑‍🏫 Nombre d’animateurs</label>
+          <input type="number" min={0} inputMode="numeric" value={r.nb_animateurs ?? ""} style={inp}
+            onChange={e => maj({ nb_animateurs: entier(e.target.value) })} />
         </div>
+      </div>
+      <div>
+        <label style={etiquette}>🎲 Jeux joués</label>
+        <SaisieJeux jeux={r.jeux ?? []} onChange={j => maj({ jeux: j })} />
+      </div>
+      <div>
+        <label style={etiquette}>Ressenti global</label>
+        <Etoiles valeur={r.note ?? null} onChange={v => maj({ note: v })} taille={28} />
       </div>
       <div>
         <label style={etiquette}>À refaire ?</label>
@@ -1376,12 +1465,12 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
         </div>
       </div>
       <div>
-        <label style={etiquette}>👍 Ce qui a marché</label>
+        <label style={etiquette}>👍 Points positifs</label>
         <TexteAuto value={r.positif ?? ""} onChange={v => maj({ positif: v })} placeholder="Ambiance, jeux qui ont plu, organisation…" />
       </div>
       <div>
-        <label style={etiquette}>🔧 À améliorer</label>
-        <TexteAuto value={r.ameliorer ?? ""} onChange={v => maj({ ameliorer: v })} placeholder="Ce qui a coincé, ce qui a manqué…" />
+        <label style={etiquette}>🔧 Pistes d’amélioration</label>
+        <TexteAuto value={r.ameliorer ?? ""} onChange={v => maj({ ameliorer: v })} placeholder="Ce qui a coincé, ce qui a manqué, ce qu’on changerait…" />
       </div>
       <div>
         <label style={etiquette}>💡 Idées pour la prochaine fois</label>
@@ -2170,8 +2259,16 @@ function LignePasse({ it, equipe, connecte, onOuvrirEv, onRetour }: {
 }) {
   const t = typeEv(it.type);
   const membres = it.prep?.responsables ?? [];
+  // Toute la carte ouvre le bilan (à écrire, ou à relire/modifier) ; un
+  // événement annulé, ou sans bilan quand on n'est pas connecté, ouvre sa fiche.
+  const bilan = !it.annule && (!!it.retour || connecte);
+  const ouvrir = bilan ? () => onRetour(it) : it.prep ? () => onOuvrirEv(it.prep!) : undefined;
   return (
-    <div className="pop-card" style={{ padding: 0, overflow: "hidden", display: "flex", background: "var(--white)", opacity: it.annule ? 0.6 : 1, flexShrink: 0 }}>
+    <div className="pop-card" role={ouvrir ? "button" : undefined} tabIndex={ouvrir ? 0 : undefined}
+      title={bilan ? (it.retour ? "Voir et modifier le bilan" : "Faire le bilan") : undefined}
+      onClick={ouvrir}
+      onKeyDown={e => { if (ouvrir && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); ouvrir(); } }}
+      style={{ padding: 0, overflow: "hidden", display: "flex", background: "var(--white)", opacity: it.annule ? 0.6 : 1, flexShrink: 0, cursor: ouvrir ? "pointer" : "default" }}>
       <div style={{
         width: 64, flexShrink: 0, background: t.couleur, borderRight: "2px solid var(--ink)",
         display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "8px 4px",
@@ -2183,11 +2280,7 @@ function LignePasse({ it, equipe, connecte, onOuvrirEv, onRetour }: {
       </div>
       <div style={{ flex: 1, minWidth: 0, padding: "10px 12px", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-          <div style={{ fontWeight: 800, fontSize: 15, overflowWrap: "anywhere" }}>
-            {t.icone} {it.prep
-              ? <button onClick={() => onOuvrirEv(it.prep!)} style={{ border: "none", background: "none", padding: 0, font: "inherit", cursor: "pointer", textAlign: "left", textDecoration: "underline", textDecorationColor: "rgba(0,0,0,0.25)" }}>{it.titre}</button>
-              : it.titre}
-          </div>
+          <div style={{ fontWeight: 800, fontSize: 15, overflowWrap: "anywhere" }}>{t.icone} {it.titre}</div>
           <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center", fontSize: 12 }}>
             {it.annule && <Pastille texte={statutEv("annule").label} fond={statutEv("annule").couleur} />}
             {!it.prep && <span style={{ opacity: 0.6 }}>{it.type} · agenda</span>}
@@ -2197,20 +2290,25 @@ function LignePasse({ it, equipe, connecte, onOuvrirEv, onRetour }: {
                 {membres.map((id, i) => <span key={id} style={{ marginLeft: i ? -6 : 0 }}><Avatar m={equipe.find(m => m.id === id)} taille={20} /></span>)}
               </span>
             )}
+            {it.prep && bilan && (
+              <button onClick={e => { e.stopPropagation(); onOuvrirEv(it.prep!); }} title="Ouvrir la fiche de l’événement" style={{
+                border: "none", background: "none", padding: 0, font: "inherit", fontSize: 12, cursor: "pointer",
+                textDecoration: "underline", textDecorationColor: "rgba(0,0,0,0.25)", opacity: 0.7,
+              }}>Fiche de l’événement</button>
+            )}
           </div>
         </div>
         {!it.annule && (it.retour ? (
-          <button onClick={() => onRetour(it)} title="Voir et modifier le retour" style={{
-            flex: "1 1 220px", minWidth: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: "inherit",
-            border: "2px solid var(--cream2)", borderRadius: 8, background: "var(--cream)", padding: "6px 10px",
+          <div style={{
+            flex: "1 1 220px", minWidth: 0, border: "2px solid var(--cream2)", borderRadius: 8, background: "var(--cream)", padding: "6px 10px",
           }}>
             <ResumeRetour r={it.retour} equipe={equipe} />
-          </button>
+          </div>
         ) : connecte ? (
-          <button className="pop-btn pop-btn-yellow" style={{ fontSize: 13, padding: "5px 12px", alignSelf: "center" }} onClick={() => onRetour(it)}>
-            📝 Faire le retour
-          </button>
-        ) : <span style={{ fontSize: 12, opacity: 0.5, alignSelf: "center" }}>Pas de retour</span>)}
+          <span className="pop-btn pop-btn-yellow" style={{ fontSize: 13, padding: "5px 12px", alignSelf: "center" }}>
+            📝 Faire le bilan
+          </span>
+        ) : <span style={{ fontSize: 12, opacity: 0.5, alignSelf: "center" }}>Pas de bilan</span>)}
       </div>
     </div>
   );
@@ -2570,11 +2668,12 @@ export default function ReunionPage() {
     const items: ItemPasse[] = evenements.filter(evPasse).map(e => ({
       cle: `p-${e.id}`, titre: e.titre, type: e.type, date: e.date_debut, date_fin: e.date_fin,
       evenement_id: e.id, prep: e, retour: retours.find(r => r.evenement_id === e.id), annule: e.statut === "annule",
+      animateurs: e.responsables?.length || undefined,
     }));
     const suivis = new Set(evenements.map(e => e.agenda_id).filter(Boolean));
     for (const a of agenda) {
       if (!estEvenementAgenda(a.type) || a.type === "Réunion" || suivis.has(a.id) || (a.date_fin || a.date_debut) >= auj) continue;
-      items.push({ cle: `a-${a.id}`, titre: a.titre || a.type, type: a.type, date: a.date_debut, date_fin: a.date_fin, agenda_id: a.id, annule: false });
+      items.push({ cle: `a-${a.id}`, titre: a.titre || a.type, type: a.type, date: a.date_debut, date_fin: a.date_fin, agenda_id: a.id, annule: false, animateurs: a.membres?.length || undefined });
     }
     return items.sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""));
   }, [evenements, agenda, retours]);
@@ -2744,13 +2843,13 @@ export default function ReunionPage() {
                   <Segments<"a-venir" | "passes">
                     options={[
                       { v: "a-venir", label: `À venir · ${evsAffiches.length}` },
-                      { v: "passes", label: `Passés${retoursAFaire ? ` · ${retoursAFaire} retour${retoursAFaire > 1 ? "s" : ""} à faire` : ""}` },
+                      { v: "passes", label: `Passés${retoursAFaire ? ` · ${retoursAFaire} bilan${retoursAFaire > 1 ? "s" : ""} à faire` : ""}` },
                     ]}
                     valeur={periodeEv} onChange={setPeriodeEv} />
                   {periodeEv === "a-venir" && connecte && <button className="pop-btn pop-btn-yellow" style={{ marginLeft: "auto" }} onClick={() => setEvOuvert({})}>+ Nouvel événement</button>}
                   {periodeEv === "passes" && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginLeft: "auto" }}>
-                      {([["tous", "Tous"], ["a_faire", "Retour à faire"], ["faits", "Avec retour"]] as const).map(([v, label]) => (
+                      {([["tous", "Tous"], ["a_faire", "Bilan à faire"], ["faits", "Avec bilan"]] as const).map(([v, label]) => (
                         <button key={v} onClick={() => { setFiltreRetour(v); setNbPasses(30); }} style={{
                           fontFamily: "inherit", cursor: "pointer", padding: "4px 10px", borderRadius: 20, fontSize: 13,
                           fontWeight: filtreRetour === v ? 800 : 500, border: "2px solid var(--ink)",
@@ -2762,7 +2861,7 @@ export default function ReunionPage() {
                 </div>
                 {periodeEv === "passes" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    {passesAffiches.length === 0 && <Vide>{filtreRetour === "a_faire" ? "Tous les retours sont faits 🎉" : "Aucun événement passé."}</Vide>}
+                    {passesAffiches.length === 0 && <Vide>{filtreRetour === "a_faire" ? "Tous les bilans sont faits 🎉" : "Aucun événement passé."}</Vide>}
                     {passesAffiches.slice(0, nbPasses).map(it => (
                       <LignePasse key={it.cle} it={it} equipe={equipe} connecte={connecte} onOuvrirEv={setEvOuvert} onRetour={ouvrirRetour} />
                     ))}
@@ -2866,7 +2965,7 @@ export default function ReunionPage() {
       {evOuvert && (
         <ModalEvenement key={evOuvert.id ?? "nouveau"} initial={evOuvert} equipe={equipe} evenements={evenements} fiches={fiches} connecte={connecte}
           retour={evOuvert.id ? retourDe(evOuvert.id) : undefined}
-          onOuvrirRetour={e => ouvrirRetour({ titre: e.titre, type: e.type, date: e.date_debut, date_fin: e.date_fin, evenement_id: e.id })}
+          onOuvrirRetour={e => ouvrirRetour({ titre: e.titre, type: e.type, date: e.date_debut, date_fin: e.date_fin, evenement_id: e.id, animateurs: e.responsables?.length || undefined })}
           onFermer={() => setEvOuvert(null)}
           onEvenement={e => { majEvenement(e); if (!evOuvert.id) setEvOuvert(e); }}
           onEvSupprime={id => {
