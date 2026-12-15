@@ -1409,6 +1409,15 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
     setEnvoi(false);
   };
 
+  const [export_, setExport] = useState(false);
+  const exporter = async () => {
+    if (!initial) return;
+    setExport(true);
+    try { await exporterBilansPdf([{ cible, retour: initial }], equipe); }
+    catch { alert("Le PDF n'a pas pu être généré."); }
+    finally { setExport(false); }
+  };
+
   const supprimer = async () => {
     if (!initial || !confirm("Supprimer ce bilan ?")) return;
     if (await envoyer(`/api/reunion/retours/${initial.id}`, "DELETE")) onSupprime(initial.id);
@@ -1477,7 +1486,9 @@ function ModalRetour({ cible, initial, equipe, onFermer, onEnregistre, onSupprim
         <TexteAuto value={r.idees ?? ""} onChange={v => maj({ idees: v })} placeholder="À garder en tête si on le refait" />
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {initial && <button className="pop-btn pop-btn-outline" onClick={supprimer} style={{ marginRight: "auto", color: "#b91c1c" }}>Supprimer</button>}
+        {initial && <button className="pop-btn pop-btn-outline" onClick={supprimer} style={{ color: "#b91c1c" }}>Supprimer</button>}
+        {initial && <button className="pop-btn pop-btn-outline" onClick={exporter} disabled={export_} style={{ marginRight: "auto" }}
+          title="Le bilan tel qu'enregistré">{export_ ? "…" : "📄 PDF"}</button>}
         <button className="pop-btn pop-btn-outline" onClick={onFermer}>Annuler</button>
         <button className="pop-btn pop-btn-dark" onClick={enregistrer} disabled={envoi}>{envoi ? "…" : "Enregistrer"}</button>
       </div>
@@ -1923,19 +1934,19 @@ function texteCompteRendu(s: Seance, fiches: Fiche[], nomDe: (id: string) => str
  * sinon ils sortent en caractères illisibles.
  */
 const textePdf = (t: string) => t
-  .replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[–—]/g, "-")
+  .replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[–—•]/g, "-")
   .replace(/œ/g, "oe").replace(/Œ/g, "OE").replace(/€/g, " EUR").replace(/[\u00A0\u202F]/g, " ")
   .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, "")
   .replace(/[ \t]+\n/g, "\n").trim();
 
-async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre[]) {
+/** Un document A4 et ses outils d'écriture (texte coupé, sauts de page, titres de bloc). */
+async function nouveauPdf() {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const marge = 16, largeur = 210 - marge * 2, basPage = 297 - 16;
-  let y = 20;
-  const nomDe = (id: string) => nomPersonne(id, equipe);
+  const pos = { y: 20 };
 
-  const place = (h: number) => { if (y + h > basPage) { doc.addPage(); y = 18; } };
+  const place = (h: number) => { if (pos.y + h > basPage) { doc.addPage(); pos.y = 18; } };
   /** Écrit un texte coupé à la largeur disponible, ligne à ligne, avec saut de page. */
   const ecrire = (texte: string, o: { taille?: number; gras?: boolean; gris?: boolean; retrait?: number; interligne?: number; apres?: number } = {}) => {
     const t = textePdf(texte);
@@ -1947,31 +1958,47 @@ async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre
     const h = taille * 0.42 * (o.interligne ?? 1.25);
     for (const ligne of doc.splitTextToSize(t, largeur - retrait) as string[]) {
       place(h);
-      doc.text(ligne, marge + retrait, y);
-      y += h;
+      doc.text(ligne, marge + retrait, pos.y);
+      pos.y += h;
     }
-    y += o.apres ?? 0;
+    pos.y += o.apres ?? 0;
   };
   /** Notes mises en forme : sous-titres en gras, listes en retrait (comme à l'écran). */
   const ecrireRiche = (texte: string, retrait: number, taille = 10.5, gris = false) => {
     for (const l of lignesRiches(texte)) {
-      if (l.t === "vide") { y += 1.2; continue; }
+      if (l.t === "vide") { pos.y += 1.2; continue; }
       if (l.t === "titre") ecrire(l.texte, { gras: true, retrait, taille, gris, apres: 0.3 });
       else if (l.t === "puce") ecrire(`•  ${l.texte}`, { retrait: retrait + 3 + l.niveau * 4, taille, gris });
       else if (l.t === "num") ecrire(`${l.n}.  ${l.texte}`, { retrait: retrait + 3, taille, gris });
       else if (l.t === "fleche") ecrire(`->  ${l.texte}`, { retrait: retrait + 1, taille, gris });
       else ecrire(l.texte, { retrait, taille, gris });
     }
-    y += 0.5;
+    pos.y += 0.5;
   };
   const titreBloc = (t: string) => {
     place(14);
-    y += 3;
+    pos.y += 3;
     doc.setDrawColor(20); doc.setLineWidth(0.5);
     ecrire(t.toUpperCase(), { taille: 11, gras: true, apres: 0.5 });
-    doc.line(marge, y - 2.6, marge + largeur, y - 2.6);
-    y += 2;
+    doc.line(marge, pos.y - 2.6, marge + largeur, pos.y - 2.6);
+    pos.y += 2;
   };
+  /** Numérote les pages en pied, puis télécharge le fichier. */
+  const terminer = (pied: string, fichier: string) => {
+    const nb = doc.getNumberOfPages();
+    for (let i = 1; i <= nb; i++) {
+      doc.setPage(i);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(140);
+      doc.text(textePdf(`${pied} · ${i}/${nb}`), 210 - marge, 297 - 8, { align: "right" });
+    }
+    doc.save(`${fichier.replace(/[/\\?%*:|"<>]/g, "-")}.pdf`);
+  };
+  return { doc, marge, largeur, pos, place, ecrire, ecrireRiche, titreBloc, terminer };
+}
+
+async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre[]) {
+  const { pos, ecrire, ecrireRiche, titreBloc, terminer } = await nouveauPdf();
+  const nomDe = (id: string) => nomPersonne(id, equipe);
 
   // En-tête
   ecrire(s.titre || "Réunion", { taille: 18, gras: true, apres: 1 });
@@ -1991,7 +2018,7 @@ async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre
       }
       if (p.description?.trim()) ecrireRiche(p.description, 5, 9.5, true);
       if (p.decision?.trim()) ecrireRiche(p.decision, 5);
-      y += 1.5;
+      pos.y += 1.5;
     }
   }
 
@@ -2007,7 +2034,7 @@ async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre
       ecrire(m.titre, { gras: true, apres: 0.5 });
       ecrire(infos, { gris: true, retrait: 5, taille: 9.5, apres: 0.5 });
       if (m.decision?.trim()) ecrireRiche(m.decision, 5);
-      y += 1.5;
+      pos.y += 1.5;
     }
   }
 
@@ -2022,20 +2049,155 @@ async function exporterCompteRenduPdf(s: Seance, fiches: Fiche[], equipe: Membre
       }
       const concernes = [...sec.services.map(libelleService), ...sec.concernes.map(nomDe), ...sec.invites.map(n => `${n} (invité)`)];
       if (concernes.length) ecrire(`Concernés : ${concernes.join(", ")}`, { gris: true, taille: 9.5 });
-      for (const p of sec.paragraphes.filter(x => x.trim())) { ecrireRiche(p, 0); y += 1; }
-      y += 2;
+      for (const p of sec.paragraphes.filter(x => x.trim())) { ecrireRiche(p, 0); pos.y += 1; }
+      pos.y += 2;
     }
   }
 
-  // Pied de page : numéros
-  const nb = doc.getNumberOfPages();
-  for (let i = 1; i <= nb; i++) {
-    doc.setPage(i);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(140);
-    doc.text(textePdf(`${s.titre || "Réunion"} · ${dateCourte(s.date)} · ${i}/${nb}`), 210 - marge, 297 - 8, { align: "right" });
+  terminer(`${s.titre || "Réunion"} · ${dateCourte(s.date)}`, `Compte rendu ${s.date} ${s.titre || "Réunion"}`);
+}
+
+// ─── Export PDF des bilans d'animation ──────────────────────────────────────
+
+type BilanExport = { cible: CibleRetour; retour: Retour };
+
+/** Dans un PDF qui sert d'archive, l'année compte. */
+const dateAn = (d: string) => format(parseISO(d), "d MMM yyyy", { locale: fr });
+
+const pluriel = (n: number, mot: string, motPluriel = `${mot}s`) => `${n} ${n > 1 ? motPluriel : mot}`;
+
+/**
+ * Un bilan seul, ou tous ceux d'une période : la période ouvre alors sur une
+ * synthèse (totaux et tableau des animations), puis chaque bilan à la suite.
+ */
+async function exporterBilansPdf(bilans: BilanExport[], equipe: Membre[], periode?: { du: string; au: string }) {
+  const pdf = await nouveauPdf();
+  const { doc, marge, largeur, pos, place, ecrire, ecrireRiche, titreBloc } = pdf;
+  const dates = (c: CibleRetour) => !c.date ? "Sans date"
+    : `${dateAn(c.date)}${c.date_fin && c.date_fin !== c.date ? ` au ${dateAn(c.date_fin)}` : ""}`;
+
+  if (periode) {
+    ecrire("Bilans d'animation", { taille: 18, gras: true, apres: 1 });
+    ecrire(`Du ${dateAn(periode.du)} au ${dateAn(periode.au)}`, { taille: 11, gris: true, apres: 3 });
+    const participants = bilans.reduce((t, b) => t + (b.retour.frequentation ?? 0), 0);
+    const notes = bilans.map(b => b.retour.note).filter((n): n is number => !!n);
+    ecrire([
+      pluriel(bilans.length, "animation"),
+      `${pluriel(participants, "participant")} au total`,
+      notes.length ? `ressenti moyen ${(notes.reduce((a, b) => a + b, 0) / notes.length).toFixed(1).replace(".", ",")}/5` : "",
+    ].filter(Boolean).join(" · "), { gras: true, apres: 3 });
+
+    // Tableau : date, animation, participants, animateurs, jeux.
+    const cols = [{ t: "Date", w: 24 }, { t: "Animation", w: largeur - 24 - 26 - 24 - 16 }, { t: "Participants", w: 26, d: true }, { t: "Animateurs", w: 24, d: true }, { t: "Jeux", w: 16, d: true }];
+    const ligneTableau = (vals: string[], gras: boolean) => {
+      doc.setFont("helvetica", gras ? "bold" : "normal"); doc.setFontSize(9.5); doc.setTextColor(20);
+      const coupees = vals.map((v, i) => doc.splitTextToSize(textePdf(v), cols[i].w - 2) as string[]);
+      const h = Math.max(...coupees.map(c => c.length)) * 4.2 + 1.8;
+      place(h);
+      let x = marge;
+      coupees.forEach((c, i) => {
+        const col = cols[i];
+        c.forEach((l, k) => doc.text(l, col.d ? x + col.w - 1 : x + 1, pos.y + 3.6 + k * 4.2, col.d ? { align: "right" } : undefined));
+        x += col.w;
+      });
+      pos.y += h;
+      doc.setDrawColor(gras ? 20 : 200); doc.setLineWidth(gras ? 0.4 : 0.2);
+      doc.line(marge, pos.y, marge + largeur, pos.y);
+    };
+    ligneTableau(cols.map(c => c.t), true);
+    for (const b of bilans) ligneTableau([
+      b.cible.date ? format(parseISO(b.cible.date), "dd/MM/yy") : "-", b.cible.titre,
+      b.retour.frequentation != null ? String(b.retour.frequentation) : "-",
+      b.retour.nb_animateurs != null ? String(b.retour.nb_animateurs) : "-",
+      String((b.retour.jeux ?? []).length || "-"),
+    ], false);
+    pos.y += 4;
   }
-  const nom = `Compte rendu ${s.date} ${s.titre || "Réunion"}`.replace(/[/\\?%*:|"<>]/g, "-");
-  doc.save(`${nom}.pdf`);
+
+  bilans.forEach((b, i) => {
+    const r = b.retour;
+    if (periode) { if (i === 0) { doc.addPage(); pos.y = 20; } else { place(40); pos.y += 6; } }
+    if (periode) titreBloc(b.cible.titre);
+    else ecrire(`Bilan · ${b.cible.titre}`, { taille: 18, gras: true, apres: 1 });
+    ecrire(`${b.cible.type} · ${dates(b.cible)}`, { taille: periode ? 10 : 11, gris: true, apres: 2 });
+
+    const refaire = A_REFAIRE.find(a => a.v === r.a_refaire);
+    const chiffres = [
+      r.frequentation != null ? pluriel(r.frequentation, "participant") : "",
+      r.nb_animateurs != null ? pluriel(r.nb_animateurs, "animateur") : "",
+      r.note ? `ressenti ${r.note}/5` : "",
+      refaire ? refaire.label.replace(/^\S+\s/, "") : "",
+    ].filter(Boolean);
+    if (chiffres.length) ecrire(chiffres.join(" · "), { gras: true, apres: 2 });
+
+    const rubrique = (titre: string, texte: string | null | undefined) => {
+      if (!texte?.trim()) return;
+      place(12);
+      ecrire(titre, { gras: true, taille: 10, apres: 0.6 });
+      ecrireRiche(texte, 3);
+      pos.y += 1.5;
+    };
+    rubrique("Jeux joués", (r.jeux ?? []).map(j => `- ${j}`).join("\n"));
+    rubrique("Points positifs", r.positif);
+    rubrique("Pistes d'amélioration", r.ameliorer);
+    rubrique("Idées pour la prochaine fois", r.idees);
+    const auteur = r.cree_par ? equipe.find(m => m.id === r.cree_par)?.nom : null;
+    if (auteur) ecrire(`Bilan rédigé par ${auteur}`, { gris: true, taille: 9 });
+  });
+
+  if (periode) pdf.terminer(`Bilans d'animation · ${dateAn(periode.du)} - ${dateAn(periode.au)}`, `Bilans ${periode.du} ${periode.au}`);
+  else {
+    const c = bilans[0].cible;
+    pdf.terminer(`Bilan · ${c.titre}`, `Bilan ${c.date ?? ""} ${c.titre}`.trim());
+  }
+}
+
+/** Choix de la période des bilans à exporter (par défaut : l'année en cours). */
+function ModalExportBilans({ items, equipe, onFermer }: { items: ItemPasse[]; equipe: Membre[]; onFermer: () => void }) {
+  const auj = aujourdhui();
+  const [du, setDu] = useState(`${auj.slice(0, 4)}-01-01`);
+  const [au, setAu] = useState(auj);
+  const [envoi, setEnvoi] = useState(false);
+  const retenus = items
+    .filter(it => it.retour && !it.annule && it.date && it.date >= du && it.date <= au)
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+  const raccourcis: [string, string, string][] = [
+    ["Cette année", `${auj.slice(0, 4)}-01-01`, auj],
+    ["L'an dernier", `${+auj.slice(0, 4) - 1}-01-01`, `${+auj.slice(0, 4) - 1}-12-31`],
+    ["3 derniers mois", format(addDays(parseISO(auj), -91), "yyyy-MM-dd"), auj],
+  ];
+  const exporter = async () => {
+    setEnvoi(true);
+    try { await exporterBilansPdf(retenus.map(it => ({ cible: it, retour: it.retour! })), equipe, { du, au }); onFermer(); }
+    catch { alert("Le PDF n'a pas pu être généré."); }
+    finally { setEnvoi(false); }
+  };
+  return (
+    <Modal titre="📄 Exporter les bilans" onFermer={onFermer}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {raccourcis.map(([label, d, a]) => (
+          <button key={label} type="button" onClick={() => { setDu(d); setAu(a); }} style={{
+            fontFamily: "inherit", cursor: "pointer", padding: "4px 10px", borderRadius: 20, fontSize: 13, border: "2px solid var(--ink)",
+            fontWeight: du === d && au === a ? 800 : 500,
+            background: du === d && au === a ? "var(--ink)" : "var(--white)", color: du === d && au === a ? "var(--cream)" : "var(--ink)",
+          }}>{label}</button>
+        ))}
+      </div>
+      <div className="pop-grid-2" style={{ gap: 12 }}>
+        <div><label style={etiquette}>Du</label><input type="date" value={du} max={au} onChange={e => setDu(e.target.value)} style={inp} /></div>
+        <div><label style={etiquette}>Au</label><input type="date" value={au} min={du} onChange={e => setAu(e.target.value)} style={inp} /></div>
+      </div>
+      <div style={{ fontSize: 14, opacity: 0.75 }}>
+        {retenus.length
+          ? `${pluriel(retenus.length, "bilan")} sur la période : une synthèse (totaux, tableau des animations), puis chaque bilan en détail.`
+          : "Aucun bilan sur cette période."}
+      </div>
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <button className="pop-btn pop-btn-outline" onClick={onFermer}>Annuler</button>
+        <button className="pop-btn pop-btn-dark" onClick={exporter} disabled={envoi || !retenus.length}>{envoi ? "…" : "📄 Télécharger le PDF"}</button>
+      </div>
+    </Modal>
+  );
 }
 
 function CarteCompteRendu({ s, equipe, fiches, q, onMaj, onSupprime, onOuvrirFiche }: {
@@ -2564,6 +2726,7 @@ export default function ReunionPage() {
   const [lancement, setLancement] = useState(false);
   const [importCR, setImportCR] = useState(false);
   const [retourOuvert, setRetourOuvert] = useState<CibleRetour | null>(null);
+  const [exportBilans, setExportBilans] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -2856,6 +3019,8 @@ export default function ReunionPage() {
                           background: filtreRetour === v ? "var(--ink)" : "var(--white)", color: filtreRetour === v ? "var(--cream)" : "var(--ink)",
                         }}>{label}</button>
                       ))}
+                      <button className="pop-btn pop-btn-outline" style={{ padding: "3px 10px", fontSize: 13 }} onClick={() => setExportBilans(true)}
+                        disabled={!passes.some(p => p.retour)}>📄 Exporter les bilans</button>
                     </div>
                   )}
                 </div>
@@ -2978,6 +3143,7 @@ export default function ReunionPage() {
       )}
 
       {/* Après la fenêtre d'événement : le retour ouvert depuis elle s'affiche par-dessus. */}
+      {exportBilans && <ModalExportBilans items={passes} equipe={equipe} onFermer={() => setExportBilans(false)} />}
       {retourOuvert && (
         <ModalRetour key={`retour-${retourOuvert.evenement_id ?? retourOuvert.agenda_id}`} cible={retourOuvert} equipe={equipe}
           initial={retourOuvert.evenement_id ? retourDe(retourOuvert.evenement_id) : undefined}
