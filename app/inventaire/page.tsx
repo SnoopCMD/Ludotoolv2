@@ -336,6 +336,14 @@ const readFileAsync = (file: File): Promise<string> => {
   });
 };
 
+/**
+ * Lignes (et tuiles) qui apparaissent avec une animation : les premières,
+ * les seules visibles à l'ouverture. Au-delà, rien : Safari ne supporte pas
+ * des centaines d'animations lancées d'un coup et fige toute la page.
+ */
+const LIGNES_ANIMEES = 24;
+const TUILES_ANIMEES = 30;
+
 export default function InventairePage() {
   const isMobile = useIsMobile();
   const [jeux, setJeux] = useState<JeuType[]>([]);
@@ -1482,10 +1490,10 @@ export default function InventairePage() {
     const statutFond = (s: string) => s === 'En stock' ? "var(--vert)" : s === 'En préparation' ? "var(--orange)" : "var(--cream2)";
 
     return (
-      <div className="inv-rangee inv-ligne" style={{
+      <div className={idx < LIGNES_ANIMEES ? "inv-rangee inv-ligne" : "inv-rangee"} style={{
         border: "2.5px solid var(--ink)", borderLeft: `10px solid ${couleurObj ? couleurObj.hex : "var(--cream2)"}`,
         borderRadius: 10, background: "var(--white)", boxShadow: "3px 3px 0 var(--ink)", overflow: "hidden", flexShrink: 0, color: "var(--ink)",
-        animationDelay: idx < 24 ? `${idx * 22}ms` : "0ms",
+        animationDelay: idx < LIGNES_ANIMEES ? `${idx * 22}ms` : undefined,
       }}>
         <div onClick={() => ouvrirFicheJeu(jeu)}
           style={{ display: "flex", alignItems: "center", gap: isMobile ? 10 : 14, padding: isMobile ? "10px 10px" : "10px 14px", cursor: "pointer", flexWrap: isMobile ? "wrap" : "nowrap" }}>
@@ -1589,11 +1597,11 @@ export default function InventairePage() {
     const texteSurCouleur = couleurObj && (couleurObj.id === 'vert' || couleurObj.id === 'jaune') ? "var(--ink)" : "var(--white)";
 
     return (
-      <div onClick={() => ouvrirFicheJeu(jeu)} className="inv-rangee inv-ligne inv-tuile"
+      <div onClick={() => ouvrirFicheJeu(jeu)} className={idx < TUILES_ANIMEES ? "inv-rangee inv-ligne inv-tuile" : "inv-rangee inv-tuile"}
         style={{
           border: "2.5px solid var(--ink)", borderRadius: 12, background: "var(--white)", boxShadow: "3px 3px 0 var(--ink)",
           overflow: "hidden", cursor: "pointer", color: "var(--ink)", display: "flex", flexDirection: "column", minWidth: 0,
-          animationDelay: idx < 30 ? `${idx * 18}ms` : "0ms",
+          animationDelay: idx < TUILES_ANIMEES ? `${idx * 18}ms` : undefined,
         }}>
         {/* Vignette */}
         <div style={{ position: "relative", aspectRatio: "1 / 1", background: couleurObj ? couleurObj.hex : "var(--cream2)", borderBottom: `6px solid ${couleurObj ? couleurObj.hex : "var(--cream2)"}`, overflow: "hidden" }}>
