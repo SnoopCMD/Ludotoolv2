@@ -43,8 +43,14 @@ function idsEnRupture(html: string): Set<string> {
   return ids;
 }
 
+// La jolie URL « /recherche?s=… » redirige désormais vers /recherche en perdant
+// la requête (302) : on passe par le contrôleur brut index.php, qui répond
+// toujours le même JSON.
+const urlLudifolie = (nom: string) =>
+  `${LUDIFOLIE_BASE}/index.php?controller=search&s=${encodeURIComponent(nom)}&ajax=1`;
+
 async function chercherLudifolie(nom: string): Promise<JeuRecherche[]> {
-  const url = `${LUDIFOLIE_BASE}/recherche?controller=search&s=${encodeURIComponent(nom)}&ajax=1`;
+  const url = urlLudifolie(nom);
   try {
     const res = await fetchAvecTimeout(url, {
       headers: {
@@ -162,6 +168,14 @@ export async function GET(req: Request) {
       `https://api.geekdo.com/api/suggest?q=${q}&objecttype=boardgame&nosession=1`,
     ];
     const results: Record<string, unknown> = {};
+    try {
+      const res = await fetchAvecTimeout(urlLudifolie(nom.trim()), {
+        headers: { "User-Agent": UA, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" },
+        redirect: "manual",
+      });
+      const text = await res.text();
+      results["ludifolie"] = { status: res.status, ct: res.headers.get("content-type"), location: res.headers.get("location"), body: text.slice(0, 300) };
+    } catch (e) { results["ludifolie"] = { error: String(e) }; }
     for (const url of urls) {
       try {
         const res = await fetchAvecTimeout(url, { headers: bggHeaders });
