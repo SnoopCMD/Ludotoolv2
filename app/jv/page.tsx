@@ -4,6 +4,7 @@ import NavBar from "../../components/NavBar";
 import BoutonScan from "../../components/ScanCodeBarre";
 import { estEanValide, normaliserEan } from "../../lib/ean";
 import { useIsMobile } from "../../lib/useIsMobile";
+import { couleurParDefaut } from "../../lib/couleurProfil";
 import { useTempsReel } from "../../lib/temps-reel";
 import { BlocJoueur, PastillesProfils, TabProfils, enregistrerProfils, etatProfils, joueurVide, type JoueurDetail } from "../../components/ProfilsJv";
 import { format, addDays, startOfWeek, eachDayOfInterval, isToday, parseISO, getDay, differenceInCalendarWeeks } from "date-fns";
@@ -107,6 +108,10 @@ type JvSelection = {
   date_fin: string | null;
   ordre: number;
   jeu?: JvJeu;
+  /** Qui a ajouté le jeu (migration 0038, renseigné par l'API). */
+  auteur_nom?: string | null;
+  auteur_groupe?: string | null;
+  auteur_couleur?: string | null;
 };
 
 type JvRotationConfig = {
@@ -2937,6 +2942,32 @@ function ModalCorrectionSemaine({
   );
 }
 
+/** Pastille ronde « jeu dématérialisé » (sans boîte), à côté du titre. */
+function PastilleDemat() {
+  return (
+    <span title="Jeu dématérialisé (sans boîte)" aria-label="Dématérialisé"
+      style={{ width: 22, height: 22, borderRadius: '50%', background: '#e0f2fe', border: '1.5px solid var(--ink)', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, lineHeight: 1 }}>
+      ☁️
+    </span>
+  );
+}
+
+/** Avatar(s) de qui a composé un groupe « À venir » : une pastille par auteur distinct. */
+function AuteursGroupe({ sels }: { sels: JvSelection[] }) {
+  const auteurs = [...new Map(sels.filter(s => s.auteur_nom).map(s => [s.auteur_nom!, s])).values()];
+  if (auteurs.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      {auteurs.map((s, i) => (
+        <span key={s.auteur_nom} title={`Proposé par ${s.auteur_nom}`} className="bc"
+          style={{ width: 20, height: 20, borderRadius: '50%', marginTop: i > 0 ? -6 : 0, background: s.auteur_couleur || couleurParDefaut(s.auteur_groupe), border: '1.5px solid var(--ink)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 900 }}>
+          {s.auteur_nom!.trim()[0]?.toUpperCase()}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // ─── Onglet Sélections ────────────────────────────────────────────────────────
 
 // ─── Modal : Stand-by d'une sélection ─────────────────────────────────────────
@@ -3406,6 +3437,7 @@ function TabSelections({
                             : <span style={{ fontSize: 12 }}>🎮</span>}
                         </div>
                         <p style={{ fontWeight: 700, fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>{jeu.titre}</p>
+                        {!!Number(jeu.demat) && <PastilleDemat />}
                         <button onClick={() => onToggleActif(jeu.id, slot, false, sel)}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: 12, color: 'var(--rouge)', flexShrink: 0 }}>✕</button>
                       </div>
@@ -3435,9 +3467,12 @@ function TabSelections({
                       const gSels = planifiesSorted.filter(s => s.groupe === g);
                       return (
                         <div key={g} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 9, fontWeight: 900, color: gIdx === 0 ? 'var(--ink)' : 'rgba(0,0,0,0.3)', flexShrink: 0, width: 18 }}>
-                            G{gIdx + 1}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flexShrink: 0, width: 22 }}>
+                            <span style={{ fontSize: 9, fontWeight: 900, color: gIdx === 0 ? 'var(--ink)' : 'rgba(0,0,0,0.3)' }}>
+                              G{gIdx + 1}
+                            </span>
+                            <AuteursGroupe sels={gSels} />
+                          </div>
                           <div style={{ display: 'flex', gap: 5, flex: 1, minWidth: 0 }}>
                             {gSels.map(sel => {
                               const j = jeux.find(x => x.id === sel.jeu_id);
@@ -5234,7 +5269,7 @@ export default function JvPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       }).then(r => r.json() as Promise<any>).catch(() => null);
-      if (res?.id) setSelections(prev => [...prev, { ...payload, id: res.id, permanent: isPermanent, date_debut: null, date_fin: null } as JvSelection]);
+      if (res?.id) setSelections(prev => [...prev, { ...payload, id: res.id, permanent: isPermanent, date_debut: null, date_fin: null, auteur_nom: res.auteur_nom ?? null, auteur_groupe: res.auteur_groupe ?? null, auteur_couleur: res.auteur_couleur ?? null } as JvSelection]);
       await fetch(`/api/jv-jeux/${jeuId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ statut: "selection" }) });
       setJeux(prev => prev.map(j => j.id === jeuId ? { ...j, statut: "selection" } : j));
     }
@@ -5251,7 +5286,7 @@ export default function JvPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }).then(r => r.json() as Promise<any>).catch(() => null);
-    if (res?.id) setSelections(prev => [...prev, { ...payload, id: res.id, permanent: false, date_debut: null, date_fin: null } as JvSelection]);
+    if (res?.id) setSelections(prev => [...prev, { ...payload, id: res.id, permanent: false, date_debut: null, date_fin: null, auteur_nom: res.auteur_nom ?? null, auteur_groupe: res.auteur_groupe ?? null, auteur_couleur: res.auteur_couleur ?? null } as JvSelection]);
   }, [selections]);
 
   const handleRemoveSelection = useCallback(async (selId: string) => {

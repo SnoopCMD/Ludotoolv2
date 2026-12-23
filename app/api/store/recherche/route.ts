@@ -85,32 +85,56 @@ async function chercherLudifolie(nom: string): Promise<JeuRecherche[]> {
 
 // ─── BoardGameGeek (jeux de société) ──────────────────────────────────────────
 
-/** Cherche des jeux BGG via leur API interne, puis récupère les détails en parallèle. */
-async function chercherBGG(nom: string): Promise<JeuRecherche[]> {
-  const url = `https://api.geekdo.com/api/geekitems?objecttype=thing&subtype=boardgame&nosession=1&pageid=1&search=${encodeURIComponent(nom)}`;
-  const BGG_HEADERS = {
-    "User-Agent": UA,
-    "Accept": "application/json",
-    "Origin": "https://boardgamegeek.com",
-    "Referer": "https://boardgamegeek.com/",
-  };
+// La recherche de l'API interne geekdo exige désormais une session BGG (401),
+// tout comme l'API XML officielle, qui demande un jeton d'application
+// (https://boardgamegeek.com/applications). Les fiches par identifiant, elles,
+// restent publiques : on trouve donc les identifiants autrement, puis on garde
+// fetchInfosBGG pour le détail.
 
-  let ids: number[] = [];
+const EXCLUSIONS_BGG = /^\d+x\d+mm|sleeve|insert|organizer|overlay|token|dice|storage/i;
+
+/** API XML officielle, si un jeton BGG_TOKEN est configuré (wrangler secret put BGG_TOKEN). */
+async function idsBGGOfficiel(nom: string, jeton: string): Promise<number[]> {
+  const url = `https://boardgamegeek.com/xmlapi2/search?query=${encodeURIComponent(nom)}&type=boardgame`;
   try {
-    const res = await fetchAvecTimeout(url, { headers: BGG_HEADERS });
+    const res = await fetchAvecTimeout(url, { headers: { "User-Agent": UA, "Authorization": `Bearer ${jeton}` } });
     if (!res.ok) return [];
-    const data = await res.json() as { items?: Array<{ objectid: string; name: string }> };
-    // Filtrer les accessoires/sleeves (noms avec dimensions ou mots-clés parasites)
-    const EXCLUSIONS = /^\d+x\d+mm|sleeve|insert|organizer|overlay|token|dice|storage/i;
-    const pertinents = (data.items ?? []).filter(it => !EXCLUSIONS.test(it.name));
-    ids = (pertinents.length > 0 ? pertinents : (data.items ?? [])).slice(0, 6).map(it => Number(it.objectid));
+    const xml = await res.text();
+    const items = [...xml.matchAll(/<item[^>]*\bid="(\d+)"[^>]*>([\s\S]*?)<\/item>/g)].map(m => ({
+      id: Number(m[1]),
+      nom: m[2].match(/<name[^>]*\bvalue="([^"]*)"/)?.[1] ?? "",
+    }));
+    const pertinents = items.filter(it => !EXCLUSIONS_BGG.test(it.nom));
+    return (pertinents.length > 0 ? pertinents : items).map(it => it.id);
   } catch { return []; }
+}
 
+/** Sans jeton : recherche web restreinte aux fiches BGG (même méthode que /api/enrichir). */
+async function idsBGGRechercheWeb(nom: string): Promise<number[]> {
+  const q = `site:boardgamegeek.com/boardgame ${nom}`;
+  try {
+    const res = await fetchAvecTimeout(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+      headers: { "User-Agent": UA, "Accept-Language": "fr-FR,fr;q=0.9" },
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    // Les liens de résultats sont encodés (uddg=https%3A%2F%2F…) : on accepte les deux formes.
+    const ids = [...html.matchAll(/boardgamegeek\.com(?:\/|%2F)boardgame(?:\/|%2F)(\d+)/gi)].map(m => Number(m[1]));
+    return [...new Set(ids)];
+  } catch { return []; }
+}
+
+/** Trouve des identifiants BGG, puis récupère les détails en parallèle. */
+async function chercherBGG(nom: string): Promise<JeuRecherche[]> {
+  const jeton = process.env.BGG_TOKEN;
+  let ids = jeton ? await idsBGGOfficiel(nom, jeton) : [];
+  if (ids.length === 0) ids = await idsBGGRechercheWeb(nom);
+  ids = ids.slice(0, 6);
   if (ids.length === 0) return [];
 
   // Récupérer images + éditeur pour chaque ID en parallèle
   const fiches = (await Promise.all(ids.map(fetchInfosBGG)))
-    .filter((f): f is JeuRecherche => f !== null && f.nom.length > 0);
+    .filter((f): f is JeuRecherche => f !== null && f.nom.length > 0 && !EXCLUSIONS_BGG.test(f.nom));
 
   // Préférer les résultats avec éditeur (jeux réels vs accessoires sans publisher)
   const avecEditeur = fiches.filter(f => f.editeur !== null);
