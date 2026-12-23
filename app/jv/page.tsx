@@ -2943,10 +2943,10 @@ function ModalCorrectionSemaine({
 }
 
 /** Pastille ronde « jeu dématérialisé » (sans boîte), à côté du titre. */
-function PastilleDemat() {
+function PastilleDemat({ taille = 22 }: { taille?: number }) {
   return (
     <span title="Jeu dématérialisé (sans boîte)" aria-label="Dématérialisé"
-      style={{ width: 22, height: 22, borderRadius: '50%', background: '#e0f2fe', border: '1.5px solid var(--ink)', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, lineHeight: 1 }}>
+      style={{ width: taille, height: taille, borderRadius: '50%', background: '#e0f2fe', border: '1.5px solid var(--ink)', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(taille * 0.5), lineHeight: 1 }}>
       ☁️
     </span>
   );
@@ -3409,6 +3409,7 @@ function TabSelections({
                               : <span style={{ fontSize: 12 }}>🎮</span>}
                           </div>
                           <p style={{ fontWeight: 700, fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>{pJeu.titre}</p>
+                          {!!Number(pJeu.demat) && <PastilleDemat />}
                           <button onClick={() => onToggleActif(pJeu.id, slot, true, pSel)}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: 12, color: 'var(--rouge)', flexShrink: 0 }}>✕</button>
                         </div>
@@ -3477,11 +3478,14 @@ function TabSelections({
                             {gSels.map(sel => {
                               const j = jeux.find(x => x.id === sel.jeu_id);
                               return (
-                                <div key={sel.id} title={j?.titre}
-                                  style={{ flex: 1, minWidth: 0, aspectRatio: '3/4', maxWidth: 68, borderRadius: 8, overflow: 'hidden', background: 'var(--cream2)', border: gIdx === 0 ? '2.5px solid var(--ink)' : '2px solid rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <div key={sel.id} title={j && Number(j.demat) ? `${j.titre} · dématérialisé` : j?.titre}
+                                  style={{ position: 'relative', flex: 1, minWidth: 0, aspectRatio: '3/4', maxWidth: 68, borderRadius: 8, overflow: 'hidden', background: 'var(--cream2)', border: gIdx === 0 ? '2.5px solid var(--ink)' : '2px solid rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   {j?.image_url
                                     ? <img src={j.image_url} alt={j.titre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                     : <span style={{ fontSize: 16 }}>🎮</span>}
+                                  {!!Number(j?.demat) && (
+                                    <span style={{ position: 'absolute', top: 3, right: 3 }}><PastilleDemat taille={18} /></span>
+                                  )}
                                 </div>
                               );
                             })}
