@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "../components/AuthProvider";
 import ChatProvider from "../components/chat/ChatProvider";
+import ArcadeProvider from "../components/arcade/ArcadeProvider";
 import AppInstallee from "../components/AppInstallee";
 
 const geistSans = Geist({
@@ -65,7 +66,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <AuthProvider><ChatProvider>{children}</ChatProvider></AuthProvider>
+        <AuthProvider><ArcadeProvider><ChatProvider>{children}</ChatProvider></ArcadeProvider></AuthProvider>
         <AppInstallee />
       </body>
     </html>

@@ -5,6 +5,8 @@ import { useCompte } from "../AuthProvider";
 import { useTempsReel } from "../../lib/temps-reel";
 import { useEvenementsChat } from "../../lib/chat-canal";
 import { libellePiece, type CompteChat, type ReponseConversations, type ResumeConversation } from "../../lib/chat";
+import { jeuArcade } from "../../lib/arcade";
+import { useArcade } from "../arcade/ArcadeProvider";
 import PanneauChat from "./PanneauChat";
 import ToastChat, { type Notification } from "./ToastChat";
 import CoucheVolantes from "./CoucheVolantes";
@@ -45,6 +47,7 @@ export function useChat() {
 export default function ChatProvider({ children }: { children: React.ReactNode }) {
   const { compte } = useCompte();
   const compteId = compte?.id ?? null;
+  const { fenetre, rejoindre } = useArcade();
   const [ouvert, setOuvert] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [donnees, setDonnees] = useState<ReponseConversations & { pour: string | null }>({ conversations: [], comptes: [], pour: null });
@@ -95,6 +98,15 @@ export default function ChatProvider({ children }: { children: React.ReactNode }
           couleur: ev.par.couleur, groupe: ev.par.groupe, sousTitre: `a réagi ${ev.emoji}`, texte: `« ${ev.extrait} »`,
         });
       }
+    } else if (ev.type === "arcade_invitation") {
+      // Pas pendant une partie : elle recouvre l'écran, et le salon reste dans la liste.
+      const jeu = jeuArcade(ev.jeu);
+      if (jeu && ev.par.id !== compteId && (!fenetre || fenetre.reduit)) {
+        setToast({
+          cle: `a-${ev.partie_id}`, conversation_id: null, partie_id: ev.partie_id, nom: ev.par.nom,
+          couleur: ev.par.couleur, groupe: ev.par.groupe, sousTitre: "propose une partie", texte: `${jeu.icone} ${jeu.nom} Clique pour rejoindre.`,
+        });
+      }
     } else if (ev.type === "conversation" || ev.type === "reconnecte") {
       rafraichirBientot();
     }
@@ -141,7 +153,12 @@ export default function ChatProvider({ children }: { children: React.ReactNode }
       {compte && <CoucheVolantes actif panneauOuvert={ouvert} />}
       {toast && compteId && (
         <ToastChat key={toast.cle} notif={toast} panneauOuvert={ouvert}
-          onOuvrir={() => { ouvrirConversation(toast.conversation_id); setToast(null); }}
+          onOuvrir={() => {
+            setToast(null);
+            // Salon déjà parti ou complet : la liste montre ce qui reste ouvert.
+            if (toast.partie_id) rejoindre(toast.partie_id).then(() => setOuvert(false)).catch(() => ouvrirConversation(null));
+            else ouvrirConversation(toast.conversation_id);
+          }}
           onFermer={() => setToast(null)} />
       )}
     </ChatContext.Provider>

@@ -65,6 +65,19 @@ export type NoteMaj = {
 
 export const NOTES_MAJ: NoteMaj[] = [
   {
+    id: "2026-12-23-jeux-equipe",
+    date: "2026-12-23",
+    genre: "nouveaute",
+    module: "messagerie",
+    titre: "Les jeux de l'équipe : « Ça penche ! »",
+    points: [
+      "Dans Discussions, sous les messages privés : empile le matériel de la ludo sur un chariot qui s'incline du côté le plus chargé.",
+      "En solo pour battre ton record, ou jusqu'à 6 en même temps : l'équipe est prévenue quand quelqu'un ouvre une partie.",
+      "La fenêtre se réduit dans un coin (Échap) pour revenir au travail, et le classement garde le meilleur score de chacun.",
+    ],
+    image: { src: "/quoi-de-neuf/2026-12-23-jeux-equipe.png", largeur: 1200, hauteur: 675, alt: "Une partie de « Ça penche ! » à trois joueurs" },
+  },
+  {
     id: "2026-12-15-bilans-pdf",
     date: "2026-12-15",
     genre: "nouveaute",
