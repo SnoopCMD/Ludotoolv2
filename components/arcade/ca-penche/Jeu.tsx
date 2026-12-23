@@ -86,7 +86,7 @@ export default function JeuCaPenche({ graine, duree, aBattre, reduit, onEtat, on
       ecoule += dt;
       if (!actuel.current.fige && !document.hidden) m.avancer(dt / 1000);
       const reste = duree === null ? null : Math.max(0, Math.ceil(duree - ecoule / 1000));
-      const cle = `${m.score}/${m.vies}/${reste}/${m.poses}/${m.suivant.type}/${m.suivant.teinte}`;
+      const cle = `${m.score}/${m.vies}/${reste}/${m.poses}/${m.suivant.type}/${m.suivant.depart}`;
       if (cle !== affiche) { affiche = cle; setTableau({ score: m.score, vies: m.vies, reste, suivant: m.suivant }); }
       if (t - dernierEnvoi > ENVOI_MS) {
         dernierEnvoi = t;
@@ -126,7 +126,7 @@ export default function JeuCaPenche({ graine, duree, aBattre, reduit, onEtat, on
     const ppp = window.devicePixelRatio || 1;
     el.width = el.clientWidth * ppp; el.height = el.clientWidth * ppp;
     ctx.setTransform(ppp, 0, 0, ppp, 0, 0);
-    dessinerApercu(ctx, el.clientWidth, tableau.suivant.type, tableau.suivant.teinte);
+    dessinerApercu(ctx, el.clientWidth, tableau.suivant);
   }, [tableau, reduit]);
 
   // ── Commandes.

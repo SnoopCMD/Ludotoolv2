@@ -115,11 +115,12 @@ export class Moteur {
   }
 
   private apparaitre() {
-    this.tenu = this.creer(this.suivant, 0, Math.max(0, this.sommet) + HAUTEUR_PINCE);
+    this.tenu = this.creer(this.suivant, this.suivant.depart, Math.max(0, this.sommet) + HAUTEUR_PINCE);
     this.tenu.corps.setGravityScale(0);
+    this.cibleX = this.suivant.depart;
+    this.cibleAngle = this.suivant.quarts * Math.PI / 2;
+    this.tenu.corps.setAngle(this.cibleAngle);
     this.suivant = this.piocher();
-    this.cibleX = 0;
-    this.cibleAngle = 0;
     this.maintien = 0;
     this.lache = false;
     this.toucheAuSuivant = false;

@@ -1,5 +1,5 @@
 import { HAUTEUR_PINCE, PLATEAU_LARGEUR, type ObjetPose } from "./moteur";
-import { OBJETS } from "./objets";
+import { OBJETS, type Tirage } from "./objets";
 
 /** Dessin de « Ça penche ! » sur un canvas : la partie, les tours des autres, l'aperçu du prochain objet. */
 const ENCRE = "#0d0d0d";
@@ -50,13 +50,13 @@ export function dessinerScene(ctx: CanvasRenderingContext2D, largeur: number, ha
 }
 
 /** Un objet seul, centré (aperçu du prochain). */
-export function dessinerApercu(ctx: CanvasRenderingContext2D, cote: number, type: number, teinte: number) {
+export function dessinerApercu(ctx: CanvasRenderingContext2D, cote: number, { type, teinte, quarts }: Tirage) {
   ctx.save();
   ctx.clearRect(0, 0, cote, cote);
   ctx.translate(cote / 2, cote / 2);
   ctx.scale(cote / 2.85, -cote / 2.85);
   ctx.lineJoin = "round";
-  dessinerObjet(ctx, { type, teinte, x: 0, y: 0, angle: 0 }, 0.09, true);
+  dessinerObjet(ctx, { type, teinte, x: 0, y: 0, angle: quarts * Math.PI / 2 }, 0.09, true);
   ctx.restore();
 }
 
@@ -215,6 +215,13 @@ export function dessinerObjet(ctx: CanvasRenderingContext2D, o: ObjetPose, trait
       ctx.fillStyle = couleur; ctx.fill(); ctx.stroke();
       break;
     default:
+      if (objet.contour) {
+        chemin(ctx, objet.contour.map(([x, y]): [number, number] => [x * (1 - m), y * (1 - m)]));
+        ctx.fillStyle = couleur; ctx.fill(); ctx.stroke();
+        if (detail && objet.id === "plus") point(ctx, 0, 0, 0.14, blanc);
+        if (detail && objet.id === "equerre") for (const [x, y] of [[-0.45, 0.9], [-0.45, 0.1], [0.4, -0.525]]) point(ctx, x, y, 0.09, ENCRE);
+        break;
+      }
       for (const f of objet.formes) {
         if ("cercle" in f) { ctx.beginPath(); ctx.arc(f.cercle.x, f.cercle.y, f.cercle.r - m, 0, Math.PI * 2); }
         else chemin(ctx, f.polygone.map(([x, y]): [number, number] => [x * (1 - m), y * (1 - m)]));
