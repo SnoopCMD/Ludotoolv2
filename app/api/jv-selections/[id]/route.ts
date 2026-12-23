@@ -7,6 +7,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const body = await request.json() as any;
     const normalized = { ...body };
+    // L'auteur est fixé à l'ajout, par le serveur.
+    for (const k of ['auteur_id', 'auteur_nom', 'auteur_groupe', 'auteur_couleur']) delete normalized[k];
     if ('jeux_ids' in normalized && typeof normalized.jeux_ids !== 'string') {
       normalized.jeux_ids = JSON.stringify(normalized.jeux_ids ?? []);
     }
