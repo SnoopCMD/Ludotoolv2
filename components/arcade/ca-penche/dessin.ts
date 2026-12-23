@@ -187,14 +187,6 @@ export function dessinerObjet(ctx: CanvasRenderingContext2D, o: ObjetPose, trait
       cadre(2.7, 0.75);
       if (detail) { ctx.fillStyle = blanc; ctx.fillRect(-0.75, -0.13, 1.5, 0.26); point(ctx, -1.05, 0, 0.11, ENCRE); point(ctx, 1.05, 0, 0.11, ENCRE); }
       break;
-    case "petite-boite":
-      cadre(0.9, 1.35);
-      if (detail) {
-        ctx.lineWidth = trait * 0.7;
-        ctx.beginPath(); ctx.moveTo(-0.42, 0.3); ctx.lineTo(0.42, 0.3); ctx.stroke();
-        chemin(ctx, [[0, 0.14], [0.22, -0.18], [0, -0.5], [-0.22, -0.18]]); ctx.fillStyle = blanc; ctx.fill(); ctx.stroke();
-      }
-      break;
     case "de":
       cadre(1, 1);
       if (detail) for (const [x, y] of [[-0.25, -0.25], [0.25, 0.25], [0, 0], [-0.25, 0.25], [0.25, -0.25]]) point(ctx, x, y, 0.09, ENCRE);
@@ -226,11 +218,6 @@ export function dessinerObjet(ctx: CanvasRenderingContext2D, o: ObjetPose, trait
         if ("cercle" in f) { ctx.beginPath(); ctx.arc(f.cercle.x, f.cercle.y, f.cercle.r - m, 0, Math.PI * 2); }
         else chemin(ctx, f.polygone.map(([x, y]): [number, number] => [x * (1 - m), y * (1 - m)]));
         ctx.fillStyle = couleur; ctx.fill(); ctx.stroke();
-      }
-      if (detail && objet.id === "tuile") {
-        ctx.lineWidth = trait * 0.7;
-        chemin(ctx, objet.formes.flatMap(f => "polygone" in f ? f.polygone : []).map(([x, y]): [number, number] => [x * 0.58, y * 0.58]));
-        ctx.fillStyle = blanc; ctx.fill(); ctx.stroke();
       }
   }
   ctx.restore();

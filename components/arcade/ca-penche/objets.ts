@@ -24,14 +24,10 @@ export type Objet = {
 const rect = (l: number, h: number, x = 0, y = 0): Forme => ({
   polygone: [[x - l / 2, y - h / 2], [x + l / 2, y - h / 2], [x + l / 2, y + h / 2], [x - l / 2, y + h / 2]],
 });
-const hexagone = (r: number): Forme => ({
-  polygone: Array.from({ length: 6 }, (_, i): [number, number] => [r * Math.cos(i * Math.PI / 3), r * Math.sin(i * Math.PI / 3)]),
-});
 
 export const OBJETS: Objet[] = [
   { id: "grande-boite", nom: "Grande boîte", formes: [rect(1.8, 1.8)], couleurs: ["#f87171", "#60a5fa", "#c084fc"], poids: 2 },
   { id: "boite-plate", nom: "Boîte plate", formes: [rect(2.7, 0.75)], couleurs: ["#a8e063", "#fb923c", "#2dd4bf"], poids: 2 },
-  { id: "petite-boite", nom: "Boîte de cartes", formes: [rect(0.9, 1.35)], couleurs: ["#facc15", "#f472b6"], poids: 2 },
   { id: "de", nom: "Dé géant", formes: [rect(1, 1)], couleurs: ["#ffffff"], poids: 1 },
   { id: "livret", nom: "Livret de règles", formes: [rect(2.3, 0.36)], couleurs: ["#fef3c7"], poids: 1 },
   {
@@ -41,7 +37,6 @@ export const OBJETS: Objet[] = [
       { polygone: [[-0.15, -0.02], [0.15, -0.02], [0.6, 0.62], [0.6, 0.85], [-0.6, 0.85], [-0.6, 0.62]] },
     ],
   },
-  { id: "tuile", nom: "Tuile hexagonale", formes: [hexagone(0.8)], couleurs: ["#a8e063", "#fde047", "#93c5fd"], poids: 2 },
   {
     id: "pont", nom: "Pont en bois", couleurs: ["#d6a56a"], poids: 2,
     formes: [rect(2.3, 0.45, 0, 0.32), rect(0.55, 0.65, -0.875, -0.225), rect(0.55, 0.65, 0.875, -0.225)],
@@ -49,13 +44,6 @@ export const OBJETS: Objet[] = [
   {
     id: "toit", nom: "Toit en bois", couleurs: ["#f87171", "#2dd4bf"], poids: 1,
     formes: [{ polygone: [[-1.05, -0.4], [1.05, -0.4], [0.5, 0.4], [-0.5, 0.4]] }],
-  },
-  {
-    id: "pion", nom: "Pion géant", couleurs: ["#60a5fa", "#f472b6"], poids: 1,
-    formes: [
-      { polygone: [[-0.55, -0.8], [0.55, -0.8], [0.5, -0.5], [0.2, 0.25], [-0.2, 0.25], [-0.5, -0.5]] },
-      { cercle: { x: 0, y: 0.42, r: 0.38 } },
-    ],
   },
   // Les pièces à encoches : peu d'appui, il faut les caler ou s'en servir de contrepoids.
   {
@@ -67,19 +55,6 @@ export const OBJETS: Objet[] = [
     id: "plus", nom: "Bouton plus", couleurs: ["#f87171", "#60a5fa"], poids: 4,
     formes: [rect(1.9, 0.56), rect(0.56, 1.9)],
     contour: [[-0.28, -0.95], [0.28, -0.95], [0.28, -0.28], [0.95, -0.28], [0.95, 0.28], [0.28, 0.28], [0.28, 0.95], [-0.28, 0.95], [-0.28, 0.28], [-0.95, 0.28], [-0.95, -0.28], [-0.28, -0.28]],
-  },
-  {
-    id: "boomerang", nom: "Boomerang", couleurs: ["#2dd4bf", "#facc15"], poids: 3,
-    formes: [
-      { polygone: [[0, -0.1], [0, 0.5], [-1.25, -0.2], [-1, -0.68]] },
-      { polygone: [[0, -0.1], [1, -0.68], [1.25, -0.2], [0, 0.5]] },
-    ],
-    contour: [[0, -0.1], [1, -0.68], [1.25, -0.2], [0, 0.5], [-1.25, -0.2], [-1, -0.68]],
-  },
-  {
-    id: "maillet", nom: "Maillet", couleurs: ["#d6a56a"], poids: 3,
-    formes: [rect(1.5, 0.75, 0, 0.65), rect(0.38, 1.45, 0, -0.4)],
-    contour: [[-0.19, -1.125], [0.19, -1.125], [0.19, 0.275], [0.75, 0.275], [0.75, 1.025], [-0.75, 1.025], [-0.75, 0.275], [-0.19, 0.275]],
   },
 ];
 
