@@ -3,7 +3,8 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches:
-      - main
+      - main   # production : ludotool
+      - dev    # site de test : ludotool-dev
   # Relance à la main depuis l'onglet Actions (si un push n'a pas déclenché de déploiement).
   workflow_dispatch:
 
@@ -27,7 +28,13 @@ jobs:
         run: npm ci
 
       - name: Build & Deploy to Cloudflare
-        run: npm run deploy
+        # Seule la branche main va en production ; toute autre va sur le site de test.
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            npm run deploy
+          else
+            npm run deploy:dev
+          fi
         env:
           # secrets en priorite (masques dans les logs), vars en repli
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || vars.CLOUDFLARE_API_TOKEN }}

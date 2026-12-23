@@ -831,6 +831,26 @@ Les deux usages diffèrent volontairement :
 
 ## Déploiement
 
+### Tester avant la production : la branche `dev`
+
+| Branche | Site | Base D1 | Bucket R2 |
+| --- | --- | --- | --- |
+| `main` | `ludotool` (production) | `ludotool-db` | `ludotool-regles` |
+| `dev` | `ludotool-dev` (test, bandeau rouge) | `ludotool-dev-db` | `ludotool-dev-regles` |
+
+Un push sur l'une ou l'autre déploie son site (`.github/workflows/deploy.yml`).
+On pousse sur `dev`, on essaie, puis on fusionne `dev` dans `main`. Le site de
+test est la section `env.dev` de `wrangler.jsonc` : **les liaisons n'y sont pas
+héritées**, une nouvelle liaison se déclare aux deux endroits.
+
+- **Migrations** : à appliquer d'abord sur `ludotool-dev-db`, puis sur
+  `ludotool-db` juste avant de fusionner dans `main`.
+- **Données** : la base de test est une copie de la production du 23 décembre
+  2026, sans les sessions. Elle contient des données réelles (messages privés,
+  plannings) et ne se resynchronise pas toute seule. Les PDF et les stickers
+  n'ont pas été copiés.
+- **Secrets** : à saisir à part, `npx wrangler secret put GIPHY_API_KEY --env dev`.
+
 Tout push sur `main` déclenche `.github/workflows/deploy.yml` → `npm run deploy`
 (build OpenNext + `wrangler deploy`), avec les identifiants Cloudflare portés par
 l'environnement GitHub `cloudflare`.

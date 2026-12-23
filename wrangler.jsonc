@@ -51,7 +51,34 @@
 			"binding": "REGLES",
 			"bucket_name": "ludotool-regles"
 		}
-	]
+	],
+	// Site de test (branche dev) : https://ludotool-dev.t-coumond.workers.dev
+	// Tout y est séparé de la production. Les liaisons ne s'héritent pas du
+	// niveau racine : une nouvelle liaison est à déclarer ici aussi.
+	"env": {
+		"dev": {
+			"name": "ludotool-dev",
+			"services": [
+				{ "binding": "WORKER_SELF_REFERENCE", "service": "ludotool-dev" }
+			],
+			"images": { "binding": "IMAGES" },
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "ludotool-dev-db",
+					"database_id": "9c8ee490-7abc-4388-ac5b-3a3d001241d8"
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{ "name": "CHAT", "class_name": "MessagerieDO" }
+				]
+			},
+			"r2_buckets": [
+				{ "binding": "REGLES", "bucket_name": "ludotool-dev-regles" }
+			]
+		}
+	}
 	// BGG_TOKEN (facultatif, jeton d'application BGG pour la recherche du Store) : wrangler secret put BGG_TOKEN
 	// TWITCH_CLIENT_ID et TWITCH_CLIENT_SECRET doivent être ajoutés comme secrets :
 	// wrangler secret put TWITCH_CLIENT_ID
