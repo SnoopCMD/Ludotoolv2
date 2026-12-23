@@ -16,8 +16,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/** Site de test (branche dev) : posé au build par `npm run deploy:dev`. */
+const SITE_TEST = process.env.NEXT_PUBLIC_SITE_TEST === "1";
+
 export const metadata: Metadata = {
-  title: 'LudoTool',
+  title: SITE_TEST ? 'TEST · LudoTool' : 'LudoTool',
   description: "L'outil de l'équipe de la ludothèque",
   applicationName: 'LudoTool',
   // Le manifeste (app/manifest.ts) est lié automatiquement par Next.
@@ -68,6 +71,7 @@ export default function RootLayout({
       >
         <AuthProvider><ArcadeProvider><ChatProvider>{children}</ChatProvider></ArcadeProvider></AuthProvider>
         <AppInstallee />
+        {SITE_TEST && <div className="bandeau-test">Site de test</div>}
       </body>
     </html>
   );
