@@ -15,6 +15,8 @@
  *    rattrapent ce qu'ils ont manqué avec le curseur.
  */
 
+import type { EnvoiEtatArcade, EvenementEtatArcade, EvenementInvitation, EvenementPartie } from "./arcade";
+
 export const CONVERSATION_GENERALE = "general";
 export const LONGUEUR_MAX_MESSAGE = 2000;
 /** Messages chargés à l'ouverture, puis par page en remontant l'historique. */
@@ -96,7 +98,9 @@ export type EvenementDirect =
    * (rien en base). Générale seulement, relayée par le Durable Object à tous.
    * `cle` est tirée par l'onglet émetteur, qui reconnaît ainsi son propre écho.
    */
-  | VolanteChat;
+  | VolanteChat
+  /** Jeux de l'équipe (`lib/arcade.ts`) : salons, invitations, tours des adversaires. */
+  | EvenementPartie | EvenementInvitation | EvenementEtatArcade;
 
 export type VolanteChat = {
   type: "volante"; conversation_id: string; auteur_id: string; cle: string;
@@ -105,7 +109,8 @@ export type VolanteChat = {
 };
 
 /** Ce qu'un poste envoie sur la WebSocket (l'auteur est ajouté par le serveur). */
-export type EnvoiDirect = { type: "volante"; conversation_id: string; cle: string; emoji?: string; gif?: MediaGif; sticker?: MediaSticker };
+export type EnvoiVolante = { type: "volante"; conversation_id: string; cle: string; emoji?: string; gif?: MediaGif; sticker?: MediaSticker };
+export type EnvoiDirect = EnvoiVolante | EnvoiEtatArcade;
 
 /** Garde-fou du Durable Object : volantes au plus par compte et par fenêtre. */
 export const VOLANTES_MAX = 12;

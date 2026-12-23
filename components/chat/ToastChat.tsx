@@ -8,7 +8,10 @@ const DUREE_MS = 6000;
 /** Ce qu'une notification affiche : qui, à propos de quoi, et un extrait. */
 export type Notification = {
   cle: string;
-  conversation_id: string;
+  /** Discussion à ouvrir ; null pour une invitation à jouer. */
+  conversation_id: string | null;
+  /** Salon à rejoindre (jeux de l'équipe). */
+  partie_id?: string;
   nom: string;
   couleur: string | null;
   groupe: string | null;

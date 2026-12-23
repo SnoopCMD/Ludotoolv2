@@ -17,6 +17,7 @@ toutes les données.
 - [Base de données](#base-de-données)
 - [Les comptes](#les-comptes)
 - [La messagerie](#la-messagerie)
+- [Les jeux de l'équipe](#les-jeux-de-léquipe)
 - [Quoi de neuf : les notes de mise à jour](#quoi-de-neuf--les-notes-de-mise-à-jour)
 - [Les paniers communs : votes et vérification](#les-paniers-communs--votes-et-vérification)
 - [Sources externes](#sources-externes)
@@ -133,7 +134,7 @@ app/
   <section>/page.tsx     Pages (composants clients, état local, appels fetch)
   api/<ressource>/       Routes API : GET/POST sur la collection,
     route.ts             GET/PUT/DELETE sur /[id]
-components/              NavBar, messagerie (chat/) et générateurs PDF
+components/              NavBar, messagerie (chat/), jeux de l'équipe (arcade/) et générateurs PDF
 lib/db.ts                Accès D1 via getCloudflareContext()
 worker.ts                Point d'entrée du Worker : OpenNext + WebSockets de la messagerie
 worker/                  Durable Objects (direct de la messagerie)
@@ -177,6 +178,7 @@ jeu, servi par `/api/regles/[ean]` ; `catalogue.pdf_url` pointe vers cette route
 | `pieces_manquantes`, `pieces_trouvees`, `reparations` | Suivi du matériel |
 | `pieces_detachees` | Stock de pièces de rechange, rangées par jeu |
 | `chat_conversations`, `chat_membres`, `chat_messages`, `chat_reactions`, `chat_stickers`, `chat_favoris`, `chat_lectures` | Messagerie : conversations (générale, privées) et leurs membres, messages (et leur GIF ou sticker joint), réactions, bibliothèque de stickers, favoris par compte, dernier message lu par compte |
+| `arcade_parties`, `arcade_joueurs`, `arcade_scores` | Jeux de l'équipe : parties à plusieurs, leurs joueurs, scores (sans rapport avec `jeux`, le parc) |
 | `notes_maj` | Sort des notes « Quoi de neuf » (publiée, écartée) ; leur contenu est dans `lib/notesMaj.ts` |
 | `alertes`, `suggestions`, `selections` | Alertes, boîte à idées, sélections thématiques |
 | `utilisateurs`, `utilisateur_sessions` | Comptes (un par membre de `equipe`) et sessions ouvertes |
@@ -584,6 +586,35 @@ Pour qu'un mois tienne sur une page, la hauteur des semaines suit leur jour le
 plus chargé (une semaine débordant sur le mois voisin rétrécit), puis un petit
 script réduit la police de chaque case qui déborde encore, mesurée à la largeur
 réelle de la feuille.
+
+## Les jeux de l'équipe
+
+Sous les discussions, dans le panneau 💬. Le code dit « arcade » pour ne pas
+confondre avec `jeux`, le parc de la ludothèque. La fenêtre
+(`components/arcade/FenetreJeu.tsx`) s'ouvre par-dessus la page et se réduit en
+vignette en bas à gauche ; montée dans le layout, la partie survit aux
+changements de page. Réduire met le solo en pause ; à plusieurs, la tour se fige
+mais le chrono continue.
+
+- **À plusieurs** : ouvrir un salon prévient l'équipe (notification, et ligne
+  dans le panneau), l'hôte lance à partir de deux joueurs. Tous ont la même
+  `graine`, donc les mêmes objets dans le même ordre. Salons et scores passent
+  par `/api/arcade/*` et D1, puis `diffuser()` ; seules les tours des
+  adversaires (`arcade_etat`, 4 fois par seconde) vont de poste à poste par le
+  Durable Object, sans rien en base. Sans direct, on joue quand même : les tours
+  des autres ne s'affichent pas, les résultats arrivent par sondage.
+- **Joueur parti** : fermer l'onglet envoie son score. S'il disparaît vraiment,
+  la partie est close `MARGE_FIN_S` après sa durée.
+- **Scores** (`arcade_scores`) : une ligne par partie, solo ou non, même arrêtée
+  en route ; le classement prend le meilleur de chacun. Le score est calculé par
+  le navigateur, le serveur ne vérifie que son ordre de grandeur (`scoreMax`).
+- **« Ça penche ! »** (`components/arcade/ca-penche/`) : physique avec `planck`,
+  chargée à l'ouverture seulement. `moteur.ts` n'affiche rien et tourne sous
+  Node, `objets.ts` décrit les objets (en ajouter **à la fin** du tableau),
+  `dessin.ts` les dessine. Les réglages de difficulté sont en tête de `moteur.ts`.
+- **Ajouter un jeu** : une entrée dans `JEUX_ARCADE` (`lib/arcade.ts`) et son
+  composant dans `AFFICHAGES` (`FenetreJeu.tsx`), au contrat de
+  `components/arcade/types.ts`. Salons, invitations et scores suivent.
 
 ## Quoi de neuf : les notes de mise à jour
 

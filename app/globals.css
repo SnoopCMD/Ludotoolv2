@@ -755,3 +755,110 @@ html[data-standalone], html[data-standalone] body {
   font-size: 32px; font-weight: 400; line-height: 1; cursor: pointer; font-family: inherit;
 }
 .app-fab:active { transform: scale(0.93); }
+
+/* ══════════════════════════════════════════════════════════════════
+   JEUX DE L'ÉQUIPE (components/arcade)
+   Au-dessus de la navigation et du panneau de discussion, sous les
+   notifications (130).
+   ══════════════════════════════════════════════════════════════════ */
+.arcade-fond {
+  position: fixed; inset: 0; z-index: 125; background: rgba(13, 13, 13, 0.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+  animation: ludoFondEntree 0.15s ease-out;
+}
+.arcade-fenetre { display: flex; flex-direction: column; overflow: hidden; width: min(460px, 100%); max-height: 100%; }
+.arcade-fond .arcade-fenetre.en-jeu { width: min(540px, 100%); height: min(860px, 100%); }
+.arcade-fond .arcade-fenetre.en-jeu.multi { width: min(780px, 100%); }
+.arcade-titre {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  background: var(--ink); color: var(--cream); padding: 9px 12px; font-size: 18px;
+}
+.arcade-titre button {
+  width: 30px; height: 30px; border-radius: 50%; border: none; flex-shrink: 0; cursor: pointer;
+  background: rgba(255, 255, 255, 0.12); color: var(--cream); font-family: inherit; font-weight: 800; font-size: 15px;
+}
+.arcade-corps { position: relative; flex: 1; min-height: 0; display: flex; }
+.arcade-menu { flex: 1; min-width: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; background: var(--cream); }
+.arcade-regles { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+.arcade-regles li { padding-left: 20px; position: relative; }
+.arcade-regles li::before { content: "▸"; position: absolute; left: 3px; }
+.arcade-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.arcade-bilan, .arcade-salon { text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.arcade-joueurs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 13px; font-weight: 700; min-height: 40px; align-items: center; }
+.arcade-joueurs > span { display: flex; align-items: center; gap: 6px; background: var(--white); border: 2px solid var(--ink); border-radius: 20px; padding: 3px 12px 3px 4px; }
+.arcade-joueurs i, .arcade-info { font-size: 13px; font-weight: 500; color: rgba(0, 0, 0, 0.55); }
+.arcade-erreur { background: var(--rose); border: 2px solid var(--ink); border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 700; }
+.arcade-pastille { border-radius: 50%; border: 2px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.arcade-section { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(0, 0, 0, 0.45); margin-bottom: 6px; }
+.arcade-classement { list-style: none; margin: 0; padding: 0; }
+.arcade-classement li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 13px; }
+.arcade-classement li.moi { background: rgba(250, 204, 21, 0.35); }
+.arcade-classement .rang { width: 22px; text-align: center; font-weight: 800; }
+.arcade-classement .nom { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcade-classement .date { font-size: 11px; color: rgba(0, 0, 0, 0.45); }
+
+/* La partie */
+.arcade-jeu { flex: 1; min-width: 0; display: flex; flex-direction: column; outline: none; background: var(--cream); user-select: none; -webkit-user-select: none; }
+.arcade-toile { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.arcade-toile > canvas { position: absolute; inset: 0; margin: auto; height: 100%; width: 100%; display: block; }
+.arcade-score { position: absolute; top: 10px; left: 12px; font-size: 30px; line-height: 1; pointer-events: none; }
+.arcade-score small { font-size: 15px; }
+.arcade-score span { display: block; font-size: 17px; margin-top: 4px; }
+.arcade-score .urgent { color: #dc2626; }
+.arcade-vies { position: absolute; top: 46px; left: 12px; font-size: 15px; pointer-events: none; }
+.arcade-score:has(span) + .arcade-vies { top: 68px; }
+.arcade-suivant { position: absolute; top: 10px; right: 10px; width: 66px; background: var(--white); border: 2px solid var(--ink); border-radius: 8px; padding: 3px 4px; text-align: center; }
+.arcade-suivant span { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; }
+.arcade-suivant canvas { width: 54px; height: 54px; display: block; margin: 0 auto; }
+.arcade-pause { position: absolute; top: 98px; right: 10px; width: 36px; height: 36px; border-radius: 8px; border: 2px solid var(--ink); background: var(--white); cursor: pointer; font-size: 15px; }
+.arcade-message { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-size: 28px; pointer-events: none; animation: fadeInUp 0.15s ease-out; -webkit-text-stroke: 5px var(--cream); paint-order: stroke fill; }
+.arcade-voile { position: absolute; inset: 0; background: rgba(245, 240, 230, 0.6); display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+.arcade-rebours { font-size: 96px; animation: fadeInUp 0.2s ease-out; }
+.arcade-aide { flex-shrink: 0; border-top: 2.5px solid var(--ink); background: var(--white); padding: 8px 10px; font-size: 12px; text-align: center; color: rgba(0, 0, 0, 0.65); }
+.arcade-touches { display: none; flex-shrink: 0; gap: 8px; padding: 8px; border-top: 2.5px solid var(--ink); background: var(--white); }
+.arcade-touches button {
+  flex: 1; height: 58px; border: 2.5px solid var(--ink); border-radius: 10px; background: var(--yellow); box-shadow: 2px 2px 0 var(--ink);
+  font-size: 24px; font-weight: 900; color: var(--ink); touch-action: none; -webkit-touch-callout: none;
+}
+.arcade-touches button:active { transform: translate(2px, 2px); box-shadow: none; }
+@media (hover: none) { .arcade-touches { display: flex; } .arcade-aide { display: none; } }
+
+/* Les adversaires : colonne à droite, bandeau au-dessus du jeu sur téléphone. */
+.arcade-adversaires { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.arcade-adversaire { width: 130px; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--white); display: flex; flex-direction: column; }
+.arcade-adversaire-nom { display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 11px; font-weight: 700; }
+.arcade-adversaire-nom > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcade-adversaire-vue { position: relative; height: 170px; border-top: 2px solid var(--ink); }
+.arcade-adversaire-vue > span { position: absolute; inset: auto 0 0; background: rgba(13, 13, 13, 0.75); color: var(--cream); font-size: 10px; font-weight: 800; text-align: center; padding: 2px; }
+.en-jeu .arcade-adversaires { width: 240px; flex-shrink: 0; align-content: flex-start; padding: 10px; border-left: 2.5px solid var(--ink); background: var(--cream2); overflow-y: auto; }
+.en-jeu .arcade-adversaire { width: calc(50% - 4px); }
+.en-jeu .arcade-adversaire:only-child { width: 100%; }
+.en-jeu .arcade-adversaire:only-child .arcade-adversaire-vue { height: 320px; }
+@media (max-width: 640px) {
+  .arcade-fond { padding: var(--safe-top) 0 0; align-items: flex-end; }
+  .arcade-fond .arcade-fenetre { border-radius: 10px 10px 0 0; padding-bottom: var(--safe-bottom); }
+  .arcade-fond .arcade-fenetre.en-jeu { height: 100%; border-radius: 0; }
+  .en-jeu .arcade-corps { flex-direction: column-reverse; }
+  .en-jeu .arcade-adversaires { width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; border-left: none; border-bottom: 2.5px solid var(--ink); padding: 5px; }
+  .en-jeu .arcade-adversaire, .en-jeu .arcade-adversaire:only-child { width: auto; flex-shrink: 0; }
+  .en-jeu .arcade-adversaire-vue { display: none; }
+}
+
+/* Fenêtre réduite : vignette en bas à gauche, la page redevient utilisable. */
+.arcade-reduite { position: fixed; z-index: 92; left: 16px; bottom: calc(16px + max(var(--tabbar-h), env(safe-area-inset-bottom))); }
+.arcade-reduite .arcade-fenetre { width: 184px; }
+.arcade-reduite .arcade-titre { font-size: 13px; padding: 5px 8px; gap: 6px; }
+.arcade-reduite .arcade-titre button { width: 24px; height: 24px; font-size: 12px; }
+.arcade-reduite .arcade-corps { height: 38px; flex: none; }
+.arcade-reduite .en-jeu .arcade-corps { height: 210px; flex-direction: row; }
+.arcade-reduite .arcade-score { font-size: 20px; top: 7px; left: 8px; }
+.arcade-reprendre { position: absolute; inset: 0; background: none; border: none; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding: 6px; font-family: inherit; }
+.arcade-reprendre span { background: var(--yellow); border: 2px solid var(--ink); border-radius: 8px; padding: 3px 12px; font-size: 12px; font-weight: 800; box-shadow: 2px 2px 0 var(--ink); }
+
+/* Dans la liste des discussions */
+.arcade-ligne { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font-family: inherit; color: var(--ink); padding: 8px 10px; margin-bottom: 4px; border-radius: 10px; cursor: pointer; background: transparent; border: 2px solid transparent; transition: background 0.1s, box-shadow 0.1s; }
+.arcade-ligne:hover, .arcade-ligne:focus-visible { background: var(--white); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.arcade-ligne-icone { width: 34px; height: 34px; border-radius: 9px; border: 2px solid var(--ink); background: #fef3c7; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.arcade-ligne-jouer { font-size: 11px; font-weight: 800; border: 2px solid var(--ink); border-radius: 7px; padding: 2px 9px; background: var(--yellow); flex-shrink: 0; }
+.arcade-invitation { display: flex; align-items: center; gap: 10px; margin: 4px 6px; padding: 8px 10px; font-size: 12px; line-height: 1.4; background: var(--white); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 2px 2px 0 var(--ink); }

@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { CONVERSATION_GENERALE, VOLANTES_FENETRE_MS, VOLANTES_MAX, emojiValide, mediaGifValide, mediaStickerValide, type EnvoiDirect, type VolanteChat } from "../lib/chat";
+import { ETATS_PAR_SECONDE, etatArcadeValide, type EnvoiEtatArcade, type EvenementEtatArcade } from "../lib/arcade";
 
 /** Un GIF ou un sticker volant pèse plus lourd qu'une émote dans le garde-fou anti-rafale. */
 const POIDS_GIF = 3;
@@ -58,15 +59,39 @@ export class MessagerieDO extends DurableObject<CloudflareEnv> {
   /** Horodatages des dernières volantes par compte (garde-fou anti-rafale). */
   private rafales = new Map<string, number[]>();
 
+  private etats = new Map<string, number[]>();
+
   /**
-   * Messages venus des postes (hors « ping », traité sans réveil). Seules les
-   * réactions volantes passent par ici : éphémères, elles ne touchent pas la
-   * base. L'auteur est l'étiquette du socket, jamais ce que dit le message.
+   * La tour d'un joueur, relayée à ses adversaires. Rien d'autre qu'un relais :
+   * les parties et les scores passent par `/api/arcade/*`.
+   */
+  private async relayerEtat(auteur: string, envoi: EnvoiEtatArcade): Promise<void> {
+    if (typeof envoi.partie_id !== "string" || envoi.partie_id.length > 64) return;
+    if (!Array.isArray(envoi.pour) || envoi.pour.length === 0 || envoi.pour.length > 8 || !envoi.pour.every(p => typeof p === "string")) return;
+    const etat = etatArcadeValide(envoi.etat);
+    if (!etat) return;
+    const maintenant = Date.now();
+    const recents = (this.etats.get(auteur) ?? []).filter(t => maintenant - t < 1000);
+    if (recents.length >= ETATS_PAR_SECONDE) return;
+    this.etats.set(auteur, [...recents, maintenant]);
+    const evenement: EvenementEtatArcade = { type: "arcade_etat", partie_id: envoi.partie_id, joueur_id: auteur, etat };
+    await this.diffuser(evenement, envoi.pour);
+  }
+
+  /**
+   * Messages venus des postes (hors « ping », traité sans réveil). Seuls les
+   * réactions volantes et l'état des jeux en cours passent par ici :
+   * éphémères, ils ne touchent pas la base. L'auteur est l'étiquette du socket, jamais ce que dit le message.
    */
   async webSocketMessage(ws: WebSocket, donnees: string | ArrayBuffer): Promise<void> {
     if (typeof donnees !== "string" || donnees.length > 2000) return;
     let envoi: EnvoiDirect;
     try { envoi = JSON.parse(donnees); } catch { return; }
+    if (envoi?.type === "arcade_etat") {
+      const joueur = this.ctx.getTags(ws)[0];
+      if (joueur) await this.relayerEtat(joueur, envoi);
+      return;
+    }
     if (envoi?.type !== "volante" || typeof envoi.cle !== "string" || envoi.cle.length > 64) return;
     // Une émote, un GIF hébergé par GIPHY ou un sticker de l'équipe : un seul.
     const gif = envoi.gif != null ? mediaGifValide(envoi.gif) : null;

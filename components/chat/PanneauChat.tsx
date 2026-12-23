@@ -12,6 +12,7 @@ import ChoixGif from "./ChoixGif";
 import ChoixSticker from "./ChoixSticker";
 import { basculerFavori, useFavoris } from "./favoris";
 import MediaGifVue from "./MediaGif";
+import SectionJeux from "../arcade/SectionJeux";
 import CarteNoteMaj from "../CarteNoteMaj";
 import { noteMaj } from "../../lib/notesMaj";
 import { couleurParDefaut } from "../../lib/couleurProfil";
@@ -139,11 +140,12 @@ function heureCourte(iso: string) {
 
 /**
  * Liste des discussions : la générale, puis une ligne par collègue (qu'une
- * discussion existe déjà ou pas), les plus récentes en haut.
+ * discussion existe déjà ou pas), les plus récentes en haut. Les jeux de l'équipe
+ * suivent.
  */
 function ListeDiscussions() {
   const { compte } = useCompte();
-  const { conversations, comptes, ouvrirConversation, ouvrirPrivee } = useChat();
+  const { conversations, comptes, ouvrirConversation, ouvrirPrivee, fermer } = useChat();
   const [erreur, setErreur] = useState<string | null>(null);
   const [ouverture, setOuverture] = useState<string | null>(null);
 
@@ -186,6 +188,7 @@ function ListeDiscussions() {
       })}
       {personnes.length === 0 && <div style={{ fontSize: 12, color: "rgba(0,0,0,0.45)", padding: "4px 6px" }}>Personne d&apos;autre n&apos;a de compte pour l&apos;instant.</div>}
       {erreur && <div style={{ marginTop: 10, background: "var(--rose)", border: "2px solid var(--ink)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700 }}>{erreur}</div>}
+      <SectionJeux onOuvrir={fermer} />
     </div>
   );
 }
